@@ -526,8 +526,8 @@ export function HomeworkRunner({ item, problems: initial, title, teach = false, 
                     {n2b
                       ? <BeadBoard s={beadStr(p, item.beadDigits)} tone={tone} />
                       : isBead
-                      ? <div className={cn("font-hand font-bold leading-none text-amber-300", beadStr(p).length > 12 ? "max-w-[92vw] break-all text-center leading-tight" : "whitespace-nowrap")} style={{ fontSize: beadStr(p).length > 12 ? "clamp(2rem,4.5vw,3.4rem)" : "clamp(5rem,20vw,13rem)" }}>{grp(beadStr(p))}</div>
-                      : <div className="whitespace-nowrap font-hand font-bold leading-none text-amber-300" style={{ fontSize: p.rem != null ? "clamp(4rem,14vw,10rem)" : "clamp(5rem,20vw,13rem)" }}>{answerText(p.answer, p.rem, fmtNum)}</div>}
+                      ? <div className={cn("font-hand font-bold leading-none text-amber-300", beadStr(p).length > 12 ? "max-w-[92vw] break-all text-center leading-tight" : "whitespace-nowrap")} style={{ fontSize: beadStr(p).length > 12 ? "clamp(2rem,4.5vw,3.4rem)" : bigNumFont(grp(beadStr(p)).length, 20, flashScale) }}>{grp(beadStr(p))}</div>
+                      : <div className="whitespace-nowrap font-hand font-bold leading-none text-amber-300" style={{ fontSize: bigNumFont(answerText(p.answer, p.rem, fmtNum).length, p.rem != null ? 14 : 20, flashScale) }}>{answerText(p.answer, p.rem, fmtNum)}</div>}
                     {!isBead && <div className="font-mono-tabular text-sm text-white/55">{problemExpr(p)}</div>}
                   </div>
                 ) : (
@@ -788,6 +788,13 @@ export function GlanceView({ p, scale = 1, bead = false, tone = "dark", tall = f
 
 // ===== 统一字号(2026-11-03 孟阳「每个项目调字号的位置都不一样,统一在一个位置」)=====
 // 闪算 / 看算 / 心算马拉松 / 障碍算 / 作业共用一个字号(hw:flashScale,0.3–2,默认 0.6 = 100%),只在配置页 / 作业页顶部的「字号」滑块调。
+// 2026-11-25 布施「字号可以改,但答案改不了;5位×5位答案屏幕装不下」:揭晓的大数字按【字号滑块】缩放,再按位数自动收窄,
+// 保证整个数在 92vw 内一行放下(每个字符约 0.62 个字高;千分位逗号也算一个字符)。
+export function bigNumFont(len: number, baseVw: number, scale: number): string {
+  const k = Math.min(1.5, Math.max(0.35, scale / 0.6)); // 0.6 = 100%
+  const vw = Math.min(baseVw * k, 92 / (Math.max(1, len) * 0.62));
+  return `clamp(1.6rem, ${vw.toFixed(2)}vw, ${(13 * k).toFixed(1)}rem)`;
+}
 const NUM_SCALE_KEY = "hw:flashScale";
 export function getNumScale(): number { try { const v = Number(localStorage.getItem(NUM_SCALE_KEY)); return v >= 0.3 && v <= 2 ? v : 0.6; } catch { return 0.6; } }
 export function NumScaleRow({ className }: { className?: string }) {

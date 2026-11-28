@@ -34,7 +34,7 @@ export const ZH_EN: Record<string, string> = {
   凭记忆填答案: "Answer from memory", "算出结果,填答案": "Compute and answer", 在算盘上拨出这个数: "Set this number on the beads", "当前拨出:": "Current: ", 确定: "OK",
   答对了: "Correct!", 答错了: "Not quite", 准备: "Ready", 开始: "Go", "请听题,用心算～": "Listen and compute", "准备中…": "Loading…",
   "看清算盘,记住数": "Memorize the beads", 已暂停: "Paused", 点击屏幕继续: "Tap to resume", 上一题: "Prev", 下一题: "Next", 时间到: "Time's up", "点屏幕或右侧「显示答案」揭晓": "Tap the screen or use “Show answer” on the right", "右侧「显示答案」或回车揭晓": "Use “Show answer” on the right or press Enter", 重播: "Replay", 暂停: "Pause", 继续: "Resume",
-  本项完成: "Done", "错题重做": "Redo mistakes", "完成 · 交作业": "Finish & submit", "先交作业,稍后再练": "Submit now, practice later", 下一项: "Next", 广场: "Home", 已保存到: "Saved to", "交作业 · 回清单": "Submit & back to list", 课堂演示: "Classroom demo",
+  本项完成: "Done", "未完成": "Unfinished", "超过 7 天还没做完的": "Not finished within 7 days", "错题重做": "Redo mistakes", "完成 · 交作业": "Finish & submit", "先交作业,稍后再练": "Submit now, practice later", 下一项: "Next", 广场: "Home", 已保存到: "Saved to", "交作业 · 回清单": "Submit & back to list", 课堂演示: "Classroom demo",
   "本轮成绩已记录;错题再做的每一轮也会记录,教练都看得到。": "This round is saved; every redo round is saved too and visible to your coach.",
   "词块语音库暂不可用,已用浏览器语音兜底": "Audio bank unavailable; using browser speech",
   // 教练端 / 作业

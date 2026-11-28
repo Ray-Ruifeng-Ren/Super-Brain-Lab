@@ -56,6 +56,7 @@ const Homework = () => {
   const [running, setRunning] = useState<{ a: HwAssignment; itemIdx: number; item: HwItem; problems: HwProblem[]; startRound: number; initialResults?: HwResult[] } | null>(null);
   const [drafts, setDrafts] = useState<HwDraft[]>([]);
   const [showDone, setShowDone] = useState(false);
+  const [showStale, setShowStale] = useState(false);
   const [showUpcoming, setShowUpcoming] = useState(false);
   const [justDone, setJustDone] = useState<Set<string>>(new Set()); // 本次刚做完的项(云端成绩还没刷回来时,「下一项」也不会指回它)
 
@@ -125,7 +126,11 @@ const Homework = () => {
 
   // 按作业日期分:今天及之前的在「待完成」(过期未做的标「补做」),未来几天的在「后面几天」里只看不做(2026-10-14 一次布置 7 天)
   const today = todayKey();
-  const pending = assignments.filter((a) => summarize(a, subs).status !== "done" && a.date <= today).sort((a, b) => (a.date === b.date ? 0 : a.date > b.date ? -1 : 1));
+  // 2026-11-25 布施「没全部完成的作业会一直顶在最前面,越攒越多」:作业日期超过 7 天还没完成的,挪到下面单独的「未完成」分类(收起),待完成只留最近 7 天
+  const staleBefore = dayKey(Date.now() - 7 * 86400000);
+  const pendingAll = assignments.filter((a) => summarize(a, subs).status !== "done" && a.date <= today).sort((a, b) => (a.date === b.date ? 0 : a.date > b.date ? -1 : 1));
+  const pending = pendingAll.filter((a) => a.date >= staleBefore);
+  const stale = pendingAll.filter((a) => a.date < staleBefore);
   const upcoming = assignments.filter((a) => summarize(a, subs).status !== "done" && a.date > today).sort((a, b) => (a.date < b.date ? -1 : 1));
   // 已完成:按作业日期倒序,最新的在最上面(2026-10-21 布施:一次布置多天的作业,已完成里成了正序);同日期按布置时间倒序
   const done = assignments.filter((a) => summarize(a, subs).status === "done").sort((a, b) => (a.date !== b.date ? (a.date > b.date ? -1 : 1) : b.createdAt.localeCompare(a.createdAt)));
@@ -223,6 +228,12 @@ const Homework = () => {
               <div className="mt-6">
                 <button onClick={() => setShowDone((v) => !v)} className="mb-2 flex items-baseline gap-2 font-bold">{tx("已完成")} <span className="text-xs font-normal text-muted-foreground">{done.length}{T(" 份", "")} · {showDone ? tx("收起") : tx("展开")}</span></button>
                 {showDone && <div className="space-y-3">{done.map((a) => <AssignCard key={a.id} a={a} pg={summarize(a, subs)} review={latestReview.get(a.id)} onStart={(i) => start(a, i)} onRetryWrong={(i) => retryWrong(a, i)} draftOf={(i) => draftOf(a, i)} today={today} />)}</div>}
+              </div>
+            )}
+            {stale.length > 0 && (
+              <div className="mt-6">
+                <button onClick={() => setShowStale((v) => !v)} className="mb-2 flex items-baseline gap-2 font-bold text-muted-foreground">{tx("未完成")} <span className="text-xs font-normal">{stale.length}{T(" 份", "")} · {tx("超过 7 天还没做完的")} · {showStale ? tx("收起") : tx("展开")}</span></button>
+                {showStale && <div className="space-y-3">{stale.map((a) => <AssignCard key={a.id} a={a} pg={summarize(a, subs)} review={latestReview.get(a.id)} onStart={(i) => start(a, i)} onRetryWrong={(i) => retryWrong(a, i)} draftOf={(i) => draftOf(a, i)} today={today} />)}</div>}
               </div>
             )}
             {/* 2026-10-26 布施「已布置未开始的作业,能否不在最上面显示」:「后面几天」挪到页面最下面,默认收起,只显示一行份数,点开才看 */}

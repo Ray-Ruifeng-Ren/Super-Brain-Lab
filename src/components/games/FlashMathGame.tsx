@@ -31,6 +31,7 @@ import { loadBank, bankReady, speakTokens, numberTokens, termBankTokens, listenS
 import { Row, Seg, Num, Pair } from "@/components/HwItemEditor";
 import Soroban from "@/components/games/Soroban";
 import { useTx } from "@/lib/tx";
+import { bigNumFont } from "@/components/HomeworkRunner";
 import { useEyeCare, EYE_CARE_STAGE_BG } from "@/lib/eyeCare";
 import { useI18n } from "@/lib/i18n";
 import { getLang } from "@/lib/langState";
@@ -1819,7 +1820,7 @@ export function FlashMathGame({
                 ) : (
                 <div key={stepIdx} className="flex items-baseline gap-3" style={{ transform: `scale(${cfg.flashScale})` }}>
                   {problem.signs[stepIdx] === "-" && <span className="font-hand font-bold leading-none text-white" style={{ fontSize: "clamp(5rem,22vw,15rem)" }}>-</span>}
-                  <span className="font-hand font-bold leading-none text-white" style={{ fontSize: "clamp(5rem,22vw,15rem)" }}>{fmtNum(problem.terms[stepIdx])}</span>
+                  <span className="whitespace-nowrap font-hand font-bold leading-none text-white" style={{ fontSize: bigNumFont(fmtNum(problem.terms[stepIdx]).length, 22, 0.6) }}>{fmtNum(problem.terms[stepIdx])}</span>
                 </div>
                 )
               ) : (
@@ -2081,7 +2082,7 @@ export function FlashMathGame({
         )}
         <div className="w-full rounded-md border border-border p-3 text-center">
           <div className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">{T("正确答案", "Correct answer")}</div>
-          <div className="my-0.5 font-mono-tabular text-2xl font-semibold">{ansStr(problem)}</div>
+          <div className="my-0.5 break-all font-mono-tabular text-2xl font-semibold">{ansStr(problem)}</div>
           {!result.correct && retries0.length === 0 && (
             <div className="text-[11px] text-muted-foreground">
               {T("你的回答", "Your answer")} <span className="font-mono-tabular font-medium text-destructive">{fmtAns(result.answered)}</span>
