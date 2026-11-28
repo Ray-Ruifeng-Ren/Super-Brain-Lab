@@ -11,7 +11,7 @@ const noop = () => {};
 
 export function ContestRun({ cfg, problems, title, leftMs, onAnswer, startIdx = 0, runKey, onQuit, onLive }: {
   cfg: Cfg; problems: Problem[]; title: string; leftMs: number;
-  onAnswer: (idx: number, r: HwResult) => void; startIdx?: number; runKey: string; onQuit?: () => void;
+  onAnswer: (idx: number, r: HwResult, tier: number) => void; startIdx?: number; runKey: string; onQuit?: () => void;
   /** 大屏直播:上报第几题 / 看题或作答 / 已输入几位 / 速度档 */
   onLive?: (ev: { idx: number; phase: "play" | "answer"; typed: number; tier: number }) => void;
 }) {
@@ -23,7 +23,8 @@ export function ContestRun({ cfg, problems, title, leftMs, onAnswer, startIdx = 
   const cfgKey = JSON.stringify(cfg);
   // 作答器的 item / contest 必须稳定(外层每 200ms 刷新倒计时,传新对象会让闪算每次重新开始)
   const item = useMemo(() => runItem(cfg, tier), [cfgKey, tier]); // eslint-disable-line react-hooks/exhaustive-deps
-  const contest = useMemo(() => ({ onAnswer, startIdx, onLive: onLive ? liveFn : undefined }), [onAnswer, startIdx, onLive, liveFn]);
+  const answerFn = useCallback((idx: number, r: HwResult) => onAnswer(idx, r, tierRef.current), [onAnswer]); // 交卷带上当时的速度档(档位系数计分)
+  const contest = useMemo(() => ({ onAnswer: answerFn, startIdx, onLive: onLive ? liveFn : undefined }), [answerFn, startIdx, onLive, liveFn]);
   const tiers = tiersOf(cfg);
   return (
     <>

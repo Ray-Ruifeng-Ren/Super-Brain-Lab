@@ -8,12 +8,19 @@ export interface Group { id: string; name: string }
 export interface Ev { id: string; project: HwProject; name: string }
 /** item = 第 1 段难度(也是呈现设置:字体、显示方式、音色等);more = 后续难度段(2026-11-08 用户「同个项目里组合不同难度」);
  *  tiers = 慢 / 中 / 快 三档速度(2026-11-08「管理员设各档每笔间隔,考生在屏幕上自己选」):闪算 / 障碍算 / 马拉松 = 每笔毫秒,听算 = 语速档 1–10 */
-export interface Cfg { item: HwItem; minutes: number; more?: HwItem[]; tiers?: number[] }
-export interface Contest { id: string; title: string; venue?: string; date?: string; regDeadline?: string | null; groups: Group[]; events: Ev[]; cfg: Record<string, Record<string, Cfg>> }
+export interface Cfg { item: HwItem; minutes: number; more?: HwItem[]; tiers?: number[]; points?: number }
+/** 每题分值默认(2026-11-29 12/6 方案):看算加减 10、乘除 5、闪电算 15、马拉松 30 */
+export const defaultPoints = (project: HwProject, op?: string): number => (project === "glance" ? (op === "mul" || op === "div" ? 5 : 10) : project === "flash" ? 15 : project === "scroll" ? 30 : 10);
+export const pointsOf = (c: Cfg): number => (c.points && c.points > 0 ? c.points : defaultPoints(c.item.project, c.item.op));
+/** 档位系数默认值(开启时):慢 1.0、中 1.3、快 1.7 */
+export const DEFAULT_COEF = [1, 1.3, 1.7];
+export interface Contest { id: string; title: string; venue?: string; date?: string; regDeadline?: string | null; groups: Group[]; events: Ev[]; cfg: Record<string, Record<string, Cfg>>; coef?: number[] | null; lite?: boolean }
 export interface Reg { phone: string; name: string; group: string; events: string[]; examNo: string; school?: string; idNo?: string; age?: number; thumb?: string; hasPhoto?: boolean; at: number }
 export interface State { status: "idle" | "ready" | "running" | "ended"; group?: string; event?: string; sid?: string; startAt?: number; endAt?: number }
 export type Problem = HwProblem;
-export interface RankRow { examNo: string; name: string; answered: number; correct: number; lastAt: number; joined: boolean; rank: number; school?: string; idNo?: string; age?: number }
+export interface RankRow { examNo: string; name: string; answered: number; correct: number; score: number; lastAt: number; joined: boolean; rank: number; school?: string; idNo?: string; age?: number }
+export interface OverallRow { examNo: string; name: string; school: string; age: number | string; per: Record<string, { score: number; correct: number; answered: number }>; glance: number; total: number; glanceRank: number; totalRank: number; award: string; allRound: boolean }
+export interface Overall { title: string; events: Ev[]; groups: { group: string; rows: OverallRow[] }[] }
 export interface LiveRec { k: number; orig: number; phase: "play" | "answer"; at: number; typed: number; tier: number; lastOk?: { ok: boolean; at: number; n: number } }
 export interface Ranking { sid: string; group: string; event: string; startAt?: number; endAt?: number; status: string; rows: RankRow[] }
 
@@ -56,7 +63,7 @@ export const normCfg = (raw: Partial<Cfg> | null | undefined, evProject?: HwProj
   const project = evProject ?? raw?.item?.project ?? "flash";
   const more = (raw?.more ?? []).map((m) => normalizeItem({ ...m, project }));
   const tiers = raw?.tiers?.length === 3 && raw.tiers.every((v) => Number.isFinite(v) && v > 0) ? raw.tiers : undefined;
-  return { item: normalizeItem({ ...(raw?.item ?? {}), project }), minutes: raw?.minutes ?? 5, ...(more.length ? { more } : {}), ...(tiers ? { tiers } : {}) };
+  return { item: normalizeItem({ ...(raw?.item ?? {}), project }), minutes: raw?.minutes ?? 5, ...(more.length ? { more } : {}), ...(tiers ? { tiers } : {}), ...(raw?.points && raw.points > 0 ? { points: raw.points } : {}) };
 };
 
 // ===== 难度段 =====
@@ -112,7 +119,7 @@ export const cfgText = (c?: Cfg) => {
   if (!c) return "";
   const segs = segmentsOf(c), t = tiersOf(c);
   const body = segs.length > 1 ? segs.map((s, i) => `第${i + 1}段 ${itemLabel(s)}`).join(" → ") : itemLabel(c.item);
-  return `${body} · 限时 ${c.minutes} 分钟${t ? " · 速度可选 慢/中/快" : ""}`;
+  return `${body} · 限时 ${c.minutes} 分钟 · 每题 ${pointsOf(c)} 分${t ? " · 速度可选 慢/中/快" : ""}`;
 };
 
 // ===== 报名身份信息(2026-11-08 用户「要填写身份证号、照片和年龄」)=====
@@ -143,4 +150,41 @@ export async function shrinkPhoto(file: File, px: number, q = 0.82): Promise<str
     cv.getContext("2d")!.drawImage(img, 0, 0, cv.width, cv.height);
     return cv.toDataURL("image/jpeg", q);
   } finally { URL.revokeObjectURL(url); }
+}
+
+// ===== 模板:12 月 6 日线上活动(2026-11-29,按付海东《珠心算线上活动安排》)=====
+// 看算 A/B 组三场(加减、乘、除,各 3 分钟),C 组一场;闪电算、马拉松各 5 分钟;每段固定题数,最后一段不限(自动补足)
+type Seg = Partial<HwItem>;
+const seg = (project: HwProject, x: Seg): HwItem => normalizeItem({ project, ...x });
+const addsub = (d: number, k: number, sub: boolean, n: number): Seg => ({ op: "addsub", digits: d, digitsMax: d, count: k, includeSub: sub, n });
+const mul = (a: number, b: number, n: number): Seg => ({ op: "mul", mulA: a, mulB: b, n });
+const div = (d: number, q: number, n: number): Seg => ({ op: "div", divD: d, divQ: q, divEnough: "yes", n });
+const flash = (d: number, k: number, sub: boolean, n: number, ms: number): Seg => ({ op: "addsub", digits: d, digitsMax: d, count: k, includeSub: sub, n, speedMs: ms });
+const scroll = (d: number, k: number, sub: boolean, n: number, sec: number): Seg => ({ op: "addsub", digits: d, digitsMax: d, count: k, includeSub: sub, n, scrollSec: sec, scrollAccel: false });
+const mk = (project: HwProject, minutes: number, points: number, segs: Seg[]): Cfg => ({ item: seg(project, segs[0]), minutes, points, ...(segs.length > 1 ? { more: segs.slice(1).map((x) => seg(project, x)) } : {}) });
+export function templateDec6(): { groups: { name: string }[]; events: { project: HwProject; name: string }[]; cfg: (Cfg | null)[][] } {
+  const groups = [{ name: "A组" }, { name: "B组" }, { name: "C组" }];
+  const events: { project: HwProject; name: string }[] = [{ project: "glance", name: "看算·加减" }, { project: "glance", name: "看算·乘算" }, { project: "glance", name: "看算·除算" }, { project: "flash", name: "闪电算" }, { project: "scroll", name: "马拉松算" }];
+  const ladder = (d1: number, d2: number, ms: number): Cfg => mk("flash", 5, 15, [flash(d1, 10, false, 2, ms), flash(d1, 10, true, 2, ms), flash(d1, 15, false, 2, ms), flash(d1, 15, true, 2, ms), flash(d2, 10, false, 2, ms), flash(d2, 10, true, 2, ms), flash(d2, 15, false, 2, ms), flash(d2, 15, true, 2, ms)]);
+  const A = [
+    mk("glance", 3, 10, [addsub(2, 10, true, 10), addsub(3, 5, true, 10), addsub(3, 10, true, 10), addsub(4, 5, true, 10), addsub(4, 10, true, 10)]),
+    mk("glance", 3, 5, [mul(3, 1, 10), mul(2, 2, 10), mul(2, 3, 10), mul(3, 3, 10), mul(3, 4, 10)]),
+    mk("glance", 3, 5, [div(3, 1, 10), div(2, 2, 10), div(2, 3, 10), div(3, 3, 10), div(3, 4, 10)]),
+    ladder(3, 4, 700),
+    mk("scroll", 5, 30, [scroll(3, 30, false, 2, 20), scroll(3, 50, true, 2, 33), scroll(4, 30, false, 2, 20), scroll(4, 50, true, 2, 33)]),
+  ];
+  const B = [
+    mk("glance", 3, 10, [addsub(2, 5, true, 10), addsub(3, 5, true, 10)]),
+    mk("glance", 3, 5, [mul(2, 1, 10), mul(3, 1, 10)]),
+    mk("glance", 3, 5, [div(1, 2, 10), div(1, 3, 10)]),
+    ladder(2, 3, 900),
+    mk("scroll", 5, 30, [scroll(2, 30, false, 2, 24), scroll(2, 50, true, 2, 40), scroll(3, 30, false, 2, 24), scroll(3, 50, true, 2, 40)]),
+  ];
+  const C = [
+    mk("glance", 3, 10, [addsub(1, 5, true, 10), addsub(2, 5, true, 10)]),
+    null, null,
+    ladder(1, 2, 1200),
+    mk("scroll", 5, 30, [scroll(1, 15, false, 1, 15), scroll(1, 15, true, 1, 15), scroll(1, 20, false, 1, 20), scroll(1, 20, true, 1, 20), scroll(1, 25, false, 1, 25), scroll(1, 25, true, 1, 25), scroll(1, 30, false, 1, 30), scroll(1, 30, true, 1, 30), scroll(2, 15, false, 1, 15), scroll(2, 15, true, 1, 15), scroll(2, 20, false, 1, 20), scroll(2, 20, true, 1, 20)]),
+  ];
+  return { groups, events, cfg: [A, B, C] };
 }

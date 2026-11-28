@@ -14,7 +14,8 @@ export default function ContestJoin() {
   const [group, setGroup] = useState(""), [events, setEvents] = useState<string[]>([]);
   const [idNo, setIdNo] = useState(""), [photo, setPhoto] = useState<{ photo: string; thumb: string } | null>(null), [agree, setAgree] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
-  const idOk = idValid(idNo), age = idOk ? ageFromId(idNo) : null;
+  const lite = !!c?.lite; // 线上活动:免身份证与照片(2026-11-29)
+  const idOk = lite ? true : idValid(idNo), age = idValid(idNo) ? ageFromId(idNo) : null;
   const [busy, setBusy] = useState(false), [err, setErr] = useState("");
   const [done, setDone] = useState<{ examNo: string; password: string; name: string; group: string } | null>(null);
   useEffect(() => { api<{ contest: Contest }>("contestInfo", { cid }).then((r) => { setC(r.contest); setGroup(r.contest.groups[0]?.id ?? ""); }).catch((e) => setLoadErr(e.message)); }, [cid]);
@@ -52,6 +53,7 @@ export default function ContestJoin() {
         {closed ? <Err msg="报名已截止" /> : (
           <div className="space-y-4">
             <Field label="姓名"><input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} placeholder="选手姓名" /></Field>
+            {!lite && (<>
             <Field label="身份证号"><input className={inputCls} value={idNo} maxLength={18} autoComplete="off" onChange={(e) => setIdNo(e.target.value.toUpperCase().replace(/[^\dX]/g, ""))} placeholder="18 位,末位可能是 X" />
               {idNo.length === 18 && !idOk && <p className="mt-1 text-xs text-[#9e2a2b]">号码校验不通过,请核对</p>}</Field>
             <Field label="年龄"><div className="rounded-xl border border-[#e2cfa4] bg-[#faf3e3] px-4 py-3 text-[#5c4a30]">{age != null ? <><b className="text-lg">{age}</b> 周岁 <span className="text-xs text-[#7a6a52]">(按身份证出生日期自动计算)</span></> : <span className="text-sm text-[#a08b6a]">填好身份证号后自动计算</span>}</div></Field>
@@ -62,13 +64,14 @@ export default function ContestJoin() {
                 <span className="text-sm text-[#7a5520]">{photo ? "已选好 · 点击更换" : "拍照或从相册选一张本人正面照"}<br /><span className="text-xs text-[#a08b6a]">比赛当天用于核对身份</span></span>
               </button>
             </Field>
+            </>)}
             <Field label="手机号(登录账号)"><input className={inputCls} value={phone} inputMode="numeric" maxLength={11} onChange={(e) => setPhone(e.target.value.replace(/\D/g, ""))} placeholder="11 位手机号" /></Field>
             <Field label="学校 / 机构(选填)"><input className={inputCls} value={school} onChange={(e) => setSchool(e.target.value)} /></Field>
             <Field label="组别">
               <div className="flex flex-wrap gap-2">{c.groups.map((g) => <button key={g.id} onClick={() => setGroup(g.id)} className={cn("rounded-full border px-4 py-2 text-sm font-bold", group === g.id ? "border-[#7a5520] bg-[#7a5520] text-white" : "border-[#d9c39b] bg-white text-[#7a5520]")}>{g.name}</button>)}</div>
             </Field>
             <Field label="项目(可多选)">
-              <div className="space-y-2">{c.events.map((e) => { const on = events.includes(e.id); return (
+              <div className="space-y-2">{c.events.filter((e) => c.cfg?.[group]?.[e.id] != null).map((e) => { const on = events.includes(e.id); return (
                 <button key={e.id} onClick={() => setEvents((xs) => (on ? xs.filter((x) => x !== e.id) : [...xs, e.id]))} className={cn("flex w-full items-center justify-between rounded-xl border px-4 py-3 text-left", on ? "border-[#9c7a2e] bg-[#f6e7c1]" : "border-[#e2cfa4] bg-white")}>
                   <span className="font-bold">{e.name}</span><span className="text-xs text-[#7a6a52]">{cfgText(cfgOf(c, group, e.id))}</span>
                 </button>); })}</div>
@@ -76,8 +79,8 @@ export default function ContestJoin() {
             <label className="flex items-start gap-2 text-xs leading-relaxed text-[#5c4a30]"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#7a5520]" />
               我是选手本人或其监护人,同意主办方为本次比赛的报名审核、身份核对和成绩公布收集上述信息(身份证号、照片只给主办方核对使用,不公开)。</label>
             <Err msg={err} />
-            <Btn onClick={submit} disabled={busy || !name || !idOk || !photo || !agree || phone.length !== 11 || !events.length} className="w-full py-3 text-base">{busy ? "提交中…" : "确认提交"}</Btn>
-            {(!idOk || !photo || !agree) && name && <p className="-mt-2 text-center text-xs text-[#a08b6a]">{!idOk ? "请填写正确的身份证号" : !photo ? "请上传选手照片" : "请勾选同意"}</p>}
+            <Btn onClick={submit} disabled={busy || !name || !idOk || (!lite && !photo) || !agree || phone.length !== 11 || !events.length} className="w-full py-3 text-base">{busy ? "提交中…" : "确认提交"}</Btn>
+            {(!idOk || (!lite && !photo) || !agree) && name && <p className="-mt-2 text-center text-xs text-[#a08b6a]">{!idOk ? "请填写正确的身份证号" : !lite && !photo ? "请上传选手照片" : "请勾选同意"}</p>}
           </div>
         )}
       </Card>

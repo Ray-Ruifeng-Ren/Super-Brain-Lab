@@ -67,7 +67,7 @@ export default function ContestScreen() {
         {rows.slice(0, 30).map((r) => <RankRow key={r.examNo} r={r} hot={false} />)}
         {!rows.length && <p className="col-span-2 mt-20 text-center text-3xl text-[#D9C69E]">等待后台切换场次</p>}
       </div>
-      <p className="mt-4 text-right text-sm text-[#a08b6a]">正确数 / 做题数 · 正确数相同按最后一题答对的时间先后排名</p>
+      <p className="mt-4 text-right text-sm text-[#a08b6a]">得分 · 正确数 / 做题数 · 同分按最后一题答对的时间先后排名</p>
     </div>
   );
 }
@@ -78,7 +78,7 @@ function RankRow({ r, hot, compact }: { r: Ranking["rows"][number]; hot: boolean
       <span className="w-12 font-mono text-3xl font-black">{r.rank}</span>
       <span className="w-28 font-mono">{r.examNo}</span>
       <span className="flex-1 truncate font-bold">{r.name}{hot && <span className="ml-2 rounded bg-[#9e2a2b] px-1.5 text-sm text-white">直播中</span>}</span>
-      <span className="w-32 text-right font-mono"><b className="text-3xl">{r.correct}</b><span className="text-base opacity-70"> / {r.answered}</span></span>
+      <span className="w-44 text-right font-mono"><b className="text-3xl">{r.score ?? r.correct}</b><span className="text-base opacity-70"> 分 · {r.correct}/{r.answered}</span></span>
     </div>
   );
 }

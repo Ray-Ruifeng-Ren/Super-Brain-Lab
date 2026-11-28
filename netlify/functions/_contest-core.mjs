@@ -64,6 +64,11 @@ export function orderFor(problems, sid, examNo) {
   }
   return idx;
 }
+// 计分(2026-11-29 12/6 线上活动方案):加减 10 分、乘除 5 分、闪电算 15 分、马拉松 30 分,可在设置里改;
+// 档位系数(可选):慢 / 中 / 快 三档各乘一个系数,鼓励选快档;不开就都是 1。
+export const defaultPoints = (project, op) => (project === "glance" ? (op === "mul" || op === "div" ? 5 : 10) : project === "flash" ? 15 : project === "scroll" ? 30 : 10);
+const pointsOf = (m, c, project) => Number(c?.points) > 0 ? Number(c.points) : defaultPoints(project, c?.item?.op);
+const coefOf = (m, tier) => { const k = Array.isArray(m.coef) && m.coef.length === 3 ? Number(m.coef[Math.max(0, Math.min(2, tier | 0))]) : 1; return Number.isFinite(k) && k > 0 ? k : 1; };
 const hideAnswer = (p) => { const { answer, rem, ...x } = p; return rem != null ? { ...x, rem: 0 } : x; }; // rem 留个占位:平板据此显示「商余余数」输入
 
 // ---------- 业务 ----------
@@ -71,7 +76,7 @@ export function makeCore({ get, set, list }) {
   const meta = async (cid) => { const m = await get(`c/${cid}/meta`); if (!m) throw err(404, "比赛不存在"); return m; };
   const mustOwn = async (cid, user) => { const m = await meta(cid); if (!user) throw err(401, "请先登录"); if (!user.admin && m.owner !== user.id) throw err(403, "只有比赛组织者可以操作"); return m; };
   const tokenOf = async (token) => { const t = token && (await get(`tok/${token}`)); if (!t) throw err(401, "请重新登录"); return t; };
-  const publicMeta = (m) => ({ id: m.id, title: m.title, groups: m.groups, events: m.events, cfg: m.cfg, regDeadline: m.regDeadline, venue: m.venue, date: m.date });
+  const publicMeta = (m) => ({ id: m.id, title: m.title, groups: m.groups, events: m.events, cfg: m.cfg, regDeadline: m.regDeadline, venue: m.venue, date: m.date, coef: m.coef ?? null, lite: !!m.lite });
 
   async function sessionRanking(cid, sid, m, st, full = false) {
     const info = (await get(`c/${cid}/s/${sid}/info`)) || st;
@@ -79,10 +84,11 @@ export function makeCore({ get, set, list }) {
     const cands = regs.filter((x) => x && x.group === info.group && x.events.includes(info.event));
     const rows = await Promise.all(cands.map(async (x) => {
       const a = (await get(`c/${cid}/s/${sid}/a/${x.examNo}`)) || {};
-      return { examNo: x.examNo, name: x.name, answered: a.answered || 0, correct: a.correct || 0, lastAt: a.lastCorrectAt || 0, joined: !!a.joinedAt, ...(full ? { school: x.school || "", idNo: x.idNo || "", age: x.age ?? "" } : {}) };
+      return { examNo: x.examNo, name: x.name, answered: a.answered || 0, correct: a.correct || 0, score: Math.round((a.score ?? (a.correct || 0) * pointsOf(m, m.cfg?.[info.group]?.[info.event], m.events.find((e) => e.id === info.event)?.project)) * 100) / 100, lastAt: a.lastCorrectAt || 0, joined: !!a.joinedAt, ...(full ? { school: x.school || "", idNo: x.idNo || "", age: x.age ?? "" } : {}) };
     }));
-    rows.sort((p, q) => q.correct - p.correct || (p.lastAt || Infinity) - (q.lastAt || Infinity) || p.examNo.localeCompare(q.examNo));
-    rows.forEach((x, i) => { x.rank = i > 0 && x.correct === rows[i - 1].correct && x.lastAt === rows[i - 1].lastAt ? rows[i - 1].rank : i + 1; });
+    // 排名按得分(正确题 × 每题分值 × 档位系数),同分按最后一题答对的时间先后
+    rows.sort((p, q) => q.score - p.score || (p.lastAt || Infinity) - (q.lastAt || Infinity) || p.examNo.localeCompare(q.examNo));
+    rows.forEach((x, i) => { x.rank = i > 0 && x.score === rows[i - 1].score && x.lastAt === rows[i - 1].lastAt ? rows[i - 1].rank : i + 1; });
     const g = m.groups.find((x) => x.id === info.group), e = m.events.find((x) => x.id === info.event);
     return { sid, group: g?.name ?? info.group, event: e?.name ?? info.event, startAt: info.startAt, endAt: info.endAt, status: info.status, rows };
   }
@@ -117,9 +123,13 @@ export function makeCore({ get, set, list }) {
         // 难度段(同项目组合不同难度)与慢 / 中 / 快三档速度(2026-11-08)
         ...(Array.isArray(c.more) && c.more.length ? { more: c.more.slice(0, 8) } : {}),
         ...(Array.isArray(c.tiers) && c.tiers.length === 3 && c.tiers.every((v) => Number(v) > 0) ? { tiers: c.tiers.map(Number) } : {}),
+        ...(Number(c.points) > 0 ? { points: Math.min(1000, Number(c.points)) } : {}), // 每题分值(2026-11-29)
       }; } }
       if (!jsonOk(cfg, 200000)) throw err(400, "设置太大");
-      const n = { ...m, title: clean(b.title ?? m.title, 40), venue: clean(b.venue ?? m.venue, 40), date: clean(b.date ?? m.date, 20), regDeadline: b.regDeadline ?? m.regDeadline, groups, events, cfg };
+      // 比赛级选项(2026-11-29):coef = 慢/中/快 档位系数(null 关);lite = 线上活动免身份证与照片
+      const coef = b.coef === null ? null : Array.isArray(b.coef) && b.coef.length === 3 && b.coef.every((v) => Number(v) > 0) ? b.coef.map(Number) : m.coef ?? null;
+      const lite = typeof b.lite === "boolean" ? b.lite : !!m.lite;
+      const n = { ...m, title: clean(b.title ?? m.title, 40), venue: clean(b.venue ?? m.venue, 40), date: clean(b.date ?? m.date, 20), regDeadline: b.regDeadline ?? m.regDeadline, groups, events, cfg, coef, lite };
       await set(`c/${m.id}/meta`, n);
       return { contest: n };
     },
@@ -208,6 +218,38 @@ export function makeCore({ get, set, list }) {
       return { title: m.title, sessions: out };
     },
 
+    // 总榜(2026-11-29 12/6 方案):每组每人各项目得分(同一项目比过多场取最新一场)、看算合计(所有看算项目)、总分;
+    // 看算合计排名定奖:冠军 1 名,其余 10% 一等、30% 二等、60% 三等(向上取整);总分最高 = 全能冠军
+    async overall(b, user) {
+      const m = await mustOwn(b.cid, user);
+      const sids = [...new Set((await list(`c/${b.cid}/s/`)).map((k) => k.split("/")[3]))];
+      const infos = (await Promise.all(sids.map(async (sid) => ({ sid, info: await get(`c/${b.cid}/s/${sid}/info`) })))).filter((x) => x.info?.startAt).sort((p, q) => p.info.startAt - q.info.startAt);
+      const latest = {}; for (const x of infos) latest[`${x.info.group}|${x.info.event}`] = x; // 同组同项目取最新一场
+      const regs = (await Promise.all((await list(`c/${b.cid}/reg/`)).map((k) => get(k)))).filter(Boolean);
+      const groups = [];
+      for (const g of m.groups) {
+        const rows = [];
+        for (const r of regs.filter((x) => x.group === g.id)) {
+          const per = {}; let glance = 0, total = 0;
+          for (const e of m.events) {
+            const x = latest[`${g.id}|${e.id}`]; const a = x ? (await get(`c/${b.cid}/s/${x.sid}/a/${r.examNo}`)) || {} : {};
+            const sc = Math.round((a.score ?? (a.correct || 0) * pointsOf(m, m.cfg?.[g.id]?.[e.id], e.project)) * 100) / 100;
+            per[e.id] = { score: sc, correct: a.correct || 0, answered: a.answered || 0 };
+            total += sc; if (e.project === "glance") glance += sc;
+          }
+          rows.push({ examNo: r.examNo, name: r.name, school: r.school || "", age: r.age ?? "", per, glance: Math.round(glance * 100) / 100, total: Math.round(total * 100) / 100 });
+        }
+        // 看算排名与奖项
+        const byG = [...rows].sort((p, q) => q.glance - p.glance || p.examNo.localeCompare(q.examNo));
+        const n = byG.length, rest = Math.max(0, n - 1), q1 = Math.ceil(rest * 0.1), q2 = Math.ceil(rest * 0.3);
+        byG.forEach((x, i) => { x.glanceRank = i + 1; x.award = n === 0 ? "" : i === 0 ? "冠军" : i - 1 < q1 ? "一等奖" : i - 1 < q1 + q2 ? "二等奖" : "三等奖"; if (x.glance <= 0) x.award = ""; });
+        const byT = [...rows].sort((p, q) => q.total - p.total || p.examNo.localeCompare(q.examNo));
+        byT.forEach((x, i) => { x.totalRank = i + 1; x.allRound = i === 0 && x.total > 0; });
+        groups.push({ group: g.name, rows: byT });
+      }
+      return { title: m.title, events: m.events, groups };
+    },
+
     // —— 公开:报名 / 大屏 / 状态 ——
     async contestInfo(b) { return { contest: publicMeta(await meta(b.cid)) }; },
     async register(b) {
@@ -218,19 +260,21 @@ export function makeCore({ get, set, list }) {
       const name = clean(b.name, 16); if (!name) throw err(400, "请填写姓名");
       const g = m.groups.find((x) => x.id === b.group); if (!g) throw err(400, "请选择组别");
       const events = (b.events || []).filter((id) => m.events.some((e) => e.id === id)); if (!events.length) throw err(400, "至少选一个项目");
+      const lite = !!m.lite; // 线上活动(2026-11-29):免身份证与照片,只填姓名、手机号、组别、项目
       const idNo = String(b.idNo || "").toUpperCase().replace(/\s/g, "");
-      if (!idValid(idNo)) throw err(400, "身份证号不对,请核对 18 位号码");
-      const age = ageFromId(idNo);
-      if (!isJpeg(b.photo, 400000) || !isJpeg(b.thumb, 40000)) throw err(400, "请上传本人照片");
+      if (!lite && !idValid(idNo)) throw err(400, "身份证号不对,请核对 18 位号码");
+      const age = idValid(idNo) ? ageFromId(idNo) : null;
+      const hasPhoto = isJpeg(b.photo, 400000) && isJpeg(b.thumb, 40000);
+      if (!lite && !hasPhoto) throw err(400, "请上传本人照片");
       if (await get(`c/${m.id}/reg/${phone}`)) throw err(409, "这个手机号已经报过名了,直接用手机号登录");
-      for (const k of await list(`c/${m.id}/reg/`)) { const o = await get(k); if (o?.idNo === idNo) throw err(409, "这个身份证号已经报过名了"); }
+      if (idNo) for (const k of await list(`c/${m.id}/reg/`)) { const o = await get(k); if (o?.idNo && o.idNo === idNo) throw err(409, "这个身份证号已经报过名了"); }
       const gi = m.groups.indexOf(g);
       let examNo = "";
       for (let t = 0; t < 50 && !examNo; t++) { const c = `${"ABCDEFGHIJKL"[gi]}${String(randomInt(1, 10000)).padStart(4, "0")}`; if (!(await get(`c/${m.id}/no/${c}`))) examNo = c; }
       await set(`c/${m.id}/no/${examNo}`, { phone });
       const pw = String(randomInt(100000, 1000000));
-      const r = { phone, name, group: g.id, events, examNo, school: clean(b.school, 30), idNo, age, thumb: b.thumb, hasPhoto: true, pw: sha(phone + ":" + pw), at: now() };
-      await set(`c/${m.id}/photo/${phone}`, b.photo);
+      const r = { phone, name, group: g.id, events, examNo, school: clean(b.school, 30), idNo: idNo || "", age, thumb: hasPhoto ? b.thumb : "", hasPhoto, pw: sha(phone + ":" + pw), at: now() };
+      if (hasPhoto) await set(`c/${m.id}/photo/${phone}`, b.photo);
       await set(`c/${m.id}/reg/${phone}`, r); await set(`phone/${phone}/${m.id}`, { at: now() });
       return { examNo, password: pw, name, group: g.name };
     },
@@ -290,14 +334,17 @@ export function makeCore({ get, set, list }) {
       const a = (await get(key)) || { answers: {}, answered: 0, correct: 0, joinedAt: tm };
       if (a.answers[i] != null) return { ok: true, answered: a.answered, correct: a.correct }; // 每题只算第一次提交
       const ok = judge(p, b.value, b.rem);
+      const m = await meta(t.cid); const tier = Math.max(0, Math.min(2, b.tier | 0));
+      const gain = ok ? pointsOf(m, m.cfg?.[st.group]?.[st.event], m.events.find((e) => e.id === st.event)?.project) * coefOf(m, tier) : 0;
       a.answers[i] = b.value == null ? "" : String(b.value) + (b.rem != null ? `余${b.rem}` : ""); a.answered++; if (ok) { a.correct++; a.lastCorrectAt = Math.max(a.lastCorrectAt || 0, when); } a.lastAt = Math.max(a.lastAt || 0, when);
+      a.score = Math.round(((a.score || 0) + gain) * 100) / 100; (a.tiers ||= {})[i] = tier;
       await set(key, a);
       // 大屏正在直播这位考生:记下这题对错(大屏亮 ✓ / ✗,不显示答案)
       if ((await get(`c/${t.cid}/livetarget`)) === r.examNo) {
         const lk = `c/${t.cid}/s/${st.sid}/live/${r.examNo}`; const lv = (await get(lk)) || {};
         await set(lk, { ...lv, lastOk: { ok, at: tm, n: a.answered } });
       }
-      return { ok: true, answered: a.answered, correct: a.correct };
+      return { ok: true, answered: a.answered, correct: a.correct, score: a.score };
     },
     // 被直播的平板上报实时状态(只有大屏正在直播的那一台才会发;看题 / 作答 / 已输入位数 / 速度档)
     async liveEv(b) {
@@ -346,7 +393,7 @@ export function makeCore({ get, set, list }) {
       return { now: now(), title: m.title, state: st, ranking: rk, focus, target };
     },
   };
-  const OWNER_ONLY = new Set(["focus", "photo", "addTestRegs", "asCandidate", "createContest", "myContests", "saveContest", "registrations", "resetPassword", "setSession", "start", "end", "results"]);
+  const OWNER_ONLY = new Set(["focus", "photo", "addTestRegs", "asCandidate", "createContest", "myContests", "saveContest", "registrations", "resetPassword", "setSession", "start", "end", "results", "overall"]);
   return async function handle(action, body, user) {
     const fn = A[action]; if (!fn) throw err(400, "未知操作");
     if (OWNER_ONLY.has(action) && !user) throw err(401, "请先登录");

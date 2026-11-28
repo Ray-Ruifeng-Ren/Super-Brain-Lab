@@ -18,7 +18,7 @@ export default function ContestArena() {
   const [poll, setPoll] = useState<Poll | null>(null);
   const [problems, setProblems] = useState<Problem[] | null>(null);
   const [startIdx, setStartIdx] = useState(0);
-  const [score, setScore] = useState({ answered: 0, correct: 0 });
+  const [score, setScore] = useState<{ answered: number; correct: number; score?: number }>({ answered: 0, correct: 0, score: 0 });
   const [, tick] = useState(0);
   const sidRef = useRef<string | undefined>(undefined), joined = useRef<string | undefined>(undefined), hasProblems = useRef(false);
 
@@ -58,7 +58,7 @@ export default function ContestArena() {
 
   // 交卷队列(2026-11-09):先存本机再发;网络失败就留着,每秒轮询时重发,直到服务器确认(或明确拒收:已锁定 / 不是本场);
   // 刷新页面也不丢(存 localStorage)。带上交卷时刻 at(服务器钟),晚到也按交卷时刻算
-  type Pend = { sid: string; idx: number; value: unknown; rem: number | null; at: number };
+  type Pend = { sid: string; idx: number; value: unknown; rem: number | null; at: number; tier?: number };
   const PKEY = `contest:pending:${token ?? ""}`;
   const pending = useRef<Pend[]>((() => { try { return JSON.parse(localStorage.getItem(PKEY) || "[]"); } catch { return []; } })());
   const savePending = () => { try { localStorage.setItem(PKEY, JSON.stringify(pending.current)); } catch { /* noop */ } };
@@ -69,8 +69,8 @@ export default function ContestArena() {
     try {
       for (const pd of [...pending.current]) {
         try {
-          const r = await api<{ answered: number; correct: number }>("answer", { token, sid: pd.sid, idx: pd.idx, value: pd.value, rem: pd.rem, at: pd.at });
-          if (pd.sid === sidRef.current) setScore(r);
+          const r = await api<{ answered: number; correct: number; score?: number }>("answer", { token, sid: pd.sid, idx: pd.idx, value: pd.value, rem: pd.rem, at: pd.at, tier: pd.tier ?? 1 });
+          if (pd.sid === sidRef.current) setScore({ answered: r.answered, correct: r.correct, score: r.score ?? 0 });
           pending.current = pending.current.filter((x) => x !== pd); savePending();
         } catch (e) {
           const msg = (e as Error).message || "";
@@ -80,9 +80,9 @@ export default function ContestArena() {
       }
     } finally { flushing.current = false; }
   }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
-  const onAnswer = useCallback((idx: number, r: HwResult) => {
+  const onAnswer = useCallback((idx: number, r: HwResult, tier = 1) => {
     if (!sidRef.current) return;
-    pending.current.push({ sid: sidRef.current, idx, value: r.givenS ?? r.given, rem: r.givenRem ?? null, at: Math.round(serverNow()) });
+    pending.current.push({ sid: sidRef.current, idx, value: r.givenS ?? r.given, rem: r.givenRem ?? null, at: Math.round(serverNow()), tier });
     savePending(); void flush();
   }, [flush]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { doPoll(); const t = setInterval(() => { void doPoll(); void flush(); }, 1000); return () => clearInterval(t); }, [doPoll, flush]);
@@ -122,6 +122,7 @@ export default function ContestArena() {
             <div className="mt-5 grid grid-cols-2 gap-3">
               <div className="rounded-xl bg-[#f6e7c1] p-4"><p className="text-sm text-[#7a5520]">做题数</p><p className="text-5xl font-black">{score.answered}</p></div>
               <div className="rounded-xl bg-[#f6e7c1] p-4"><p className="text-sm text-[#7a5520]">正确数</p><p className="text-5xl font-black text-[#2e7d32]">{score.correct}</p></div>
+              <div className="rounded-xl bg-[#f6e7c1] p-4"><p className="text-sm text-[#7a5520]">得分</p><p className="text-5xl font-black text-[#9e2a2b]">{score.score ?? 0}</p></div>
             </div>
             <p className="mt-4 text-sm text-[#7a6a52]">名次请看大屏</p>
           </Card>
