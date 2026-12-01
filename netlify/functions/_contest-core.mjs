@@ -302,7 +302,7 @@ export function makeCore({ get, set, list, hooks = {} }) {
       await set(`c/${m.id}/reg/${phone}`, r); await set(`phone/${phone}/${m.id}`, { at: now() });
       // 2026-12-01 用户:报名的手机号 + 密码自动成为珠象训练系统账号(昵称 = 报名姓名),赛前训练放进广场的「比赛备战」
       let account = null;
-      try { account = (await hooks.onRegistered?.({ phone, name, password: pw, age, isNew: !old })) ?? null; } catch { account = { created: false, error: true }; }
+      try { account = (await hooks.onRegistered?.({ phone, name, password: pw, age, sync: !!old })) ?? null; } catch { account = { created: false, error: true }; }
       return { examNo, password: pw, name, group: g.name, updated: !!old, account };
     },
     async login(b) {
@@ -312,7 +312,7 @@ export function makeCore({ get, set, list, hooks = {} }) {
         const r = await get(`c/${cid}/reg/${phone}`);
         if (r && r.pw === sha(phone + ":" + pw)) {
           const token = randomBytes(18).toString("hex"); await set(`tok/${token}`, { cid, phone, at: now() });
-          try { await hooks.onRegistered?.({ phone, name: r.name, password: pw, age: r.age, isNew: true }); } catch { /* 开户失败不影响进赛场 */ }
+          try { await hooks.onRegistered?.({ phone, name: r.name, password: pw, age: r.age }); } catch { /* 开户失败不影响进赛场 */ }
           return { token, cid };
         }
       }
@@ -327,8 +327,9 @@ export function makeCore({ get, set, list, hooks = {} }) {
       for (const cid of cids.reverse()) {
         const r = await get(`c/${cid}/reg/${phone}`);
         if (r && r.pw === sha(phone + ":" + pw)) {
-          const acc = (await hooks.onRegistered?.({ phone, name: r.name, password: pw, age: r.age, isNew: true })) ?? null;
-          return { created: !!acc?.created, exists: !!acc?.exists };
+          const acc = (await hooks.onRegistered?.({ phone, name: r.name, password: pw, age: r.age, sync: true })) ?? null;
+          // ready = 现在可以用这个密码登录珠象了(新开或已同步);own = 本人原有珠象账号,密码不动
+          return { ready: !!(acc?.created || acc?.synced), created: !!acc?.created, own: !!acc?.own, failed: !!acc?.error || !!acc?.reason };
         }
       }
       throw err(401, "手机号或密码不对");

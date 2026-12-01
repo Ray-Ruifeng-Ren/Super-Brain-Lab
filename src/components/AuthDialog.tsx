@@ -62,13 +62,15 @@ export function AuthDialog({ open, onOpenChange }: { open: boolean; onOpenChange
   const login = async () => {
     if (!identifier.trim()) return toast({ title: tx("请输入手机号 / 邮箱 / 登录名"), variant: "destructive" });
     if (!loginPwd) return toast({ title: tx("请输入密码"), variant: "destructive" });
-    const candidates = resolveLoginEmails(identifier);
+    let candidates = resolveLoginEmails(identifier);
     if (!candidates.length) {
-      // 其他国家的号码没带区号:提示加区号(单看号码分不出是哪国)
-      if (/^[\d\s-]{6,16}$/.test(identifier.trim())) return toast({ title: tx("海外手机号请在前面加区号"), description: tx("例如 +44 7911123456、+852 61234567"), variant: "destructive" });
-      return toast({ title: tx("请输入有效的手机号、邮箱或登录名"), variant: "destructive" });
+      // 登录不强制加区号(2026-12-01 用户):位数猜不出国家的纯数字,按珠象用户常见的区号逐个试
+      const bare = identifier.replace(/[\s\-().]/g, "").replace(/^0+/, "");
+      if (/^\d{6,15}$/.test(bare)) candidates = ["86", "1", "91", "60", "852", "853", "886", "65"].map((cc) => phoneToEmail(cc, bare));
+      else return toast({ title: tx("请输入有效的手机号、邮箱或登录名"), variant: "destructive" });
     }
     setLoading(true);
+    let contestHint = "";
     try {
       let error: Error | null = null;
       for (const loginEmail of candidates) {
@@ -88,8 +90,10 @@ export function AuthDialog({ open, onOpenChange }: { open: boolean; onOpenChange
       const cnPhone = identifier.replace(/[\s\-().]/g, "").replace(/^\+?86/, "");
       if (error && /invalid login credentials/i.test(error.message) && /^1[3-9]\d{9}$/.test(cnPhone)) {
         const acc = await fetch(siteUrl("/.netlify/functions/contest"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "ensureAccount", phone: cnPhone, password: loginPwd.trim() }) })
-          .then((r) => (r.ok ? r.json() : null)).catch(() => null) as { created?: boolean } | null;
-        if (acc?.created) ({ error } = await supabase.auth.signInWithPassword({ email: phoneToEmail("86", cnPhone), password: loginPwd.trim() }));
+          .then((r) => (r.ok ? r.json() : null)).catch(() => null) as { ready?: boolean; own?: boolean; failed?: boolean } | null;
+        if (acc?.ready) ({ error } = await supabase.auth.signInWithPassword({ email: phoneToEmail("86", cnPhone), password: loginPwd.trim() }));
+        else if (acc?.own) contestHint = lang === "en" ? " This phone already had its own Zhuxiang account: log in with that account's password, not the contest password." : " 这个手机号原来就注册过珠象:请用珠象账号自己的密码登录(不是比赛密码);忘了可以找教练或管理员重置。";
+        else if (acc?.failed) contestHint = lang === "en" ? " Your contest registration was found, but the account could not be opened. Please try again shortly." : " 已找到你的比赛报名,但开通珠象账号没成功,请稍后再试一次。";
       }
       if (error) throw error;
       toast({ title: tx("欢迎回来") });
@@ -97,8 +101,9 @@ export function AuthDialog({ open, onOpenChange }: { open: boolean; onOpenChange
     } catch (err: any) {
       // 纯数字但不是中国 11 位 / 美加 10 位:可能是没带区号的海外手机号(也可能是数字登录名),失败时提示加区号
       // 纯数字登不上:多半是海外号码没带区号(各国号码位数会撞车),提示加上区号再试
-      const digitsOnly = /^[\d\s\-().]{6,18}$/.test(identifier.trim()) && !identifier.trim().startsWith("+");
-      toast({ title: tx("登录失败"), description: tx(humanizeAuthError(err)) + (digitsOnly ? (lang === "en" ? " If you signed up with a phone number, add the country code and try again, e.g. +91 9876543210 or +1 4165551234." : " 如果用手机号注册的,请在号码前加区号再试,如 +91 9876543210、+1 4165551234。") : ""), variant: "destructive" });
+      const bareId = identifier.replace(/[\s\-().]/g, "");
+      const digitsOnly = /^\d{6,18}$/.test(bareId) && !/^1[3-9]\d{9}$/.test(bareId); // 中国 11 位手机号不提区号(2026-12-01 用户「登录不强制要求加国家号」)
+      toast({ title: tx("登录失败"), description: tx(humanizeAuthError(err)) + (contestHint ? contestHint : digitsOnly ? (lang === "en" ? " If it's an overseas number and still fails, you can also try with the country code, e.g. +91 9876543210." : " 请核对密码;海外号码如果还是登不上,也可以加上区号试试,如 +91 9876543210。") : ""), variant: "destructive" });
     } finally { setLoading(false); }
   };
 

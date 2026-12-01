@@ -26,20 +26,36 @@ function getCore() {
 }
 // 报名即开珠象账号(2026-12-01):账号 = 86<手机号>@phone.superbrainlab.org(与手机号注册同一规则),密码 = 报名初始密码,昵称 = 报名姓名。
 // 已有账号(之前注册过珠象)不动密码,只返回 created:false,前端提示用原密码登录。
-async function onRegistered({ phone, name, password, age, isNew }) {
+export async function onRegistered({ phone, name, password, age, sync = false }) {
   const service = process.env.SUPABASE_SERVICE_ROLE || SECRETS.SUPABASE_SERVICE_ROLE;
-  if (!service) return null;
+  if (!service) { console.error("contest onRegistered: no service role"); return { created: false, error: true, reason: "config" }; }
   const email = `86${phone}@phone.superbrainlab.org`;
   const h = { apikey: service, Authorization: `Bearer ${service}`, "content-type": "application/json" };
   const meta = { nickname: name, name, phone: `+86${phone}`, contest: true, ...(age ? { birthYear: new Date().getFullYear() - age } : {}) };
   const r = await fetch(`${SUPABASE_URL}/auth/v1/admin/users`, { method: "POST", headers: h, body: JSON.stringify({ email, password, email_confirm: true, user_metadata: meta }) });
   if (r.ok) return { created: true, email };
   const t = await r.text().catch(() => "");
-  if (r.status === 422 || /already|exists|registered/i.test(t)) {
-    // 已有账号:首次报名不动;覆盖报名(isNew=false)也不动 —— 密码以用户自己的为准
-    return { created: false, email, exists: true };
+  if (!(r.status === 422 || /already|exists|registered/i.test(t))) { console.error("contest onRegistered create failed", r.status, t.slice(0, 300)); return { created: false, email, error: true, reason: "create" }; }
+  if (!sync) return { created: false, email, exists: true };
+  // 已有账号(2026-12-01 选手用报名密码登不上珠象):比赛系统开的账号(metadata.contest)→ 密码同步成最新报名密码(以最新提交为准);
+  // 本人自己注册的珠象账号 → 不动密码,告诉前端「用珠象原来的密码」
+  const u = await findUser(h, email);
+  if (!u) { console.error("contest onRegistered: exists but not found", email); return { created: false, email, exists: true, reason: "lookup" }; }
+  if (!u.user_metadata?.contest) return { created: false, email, exists: true, own: true };
+  const up = await fetch(`${SUPABASE_URL}/auth/v1/admin/users/${u.id}`, { method: "PUT", headers: h, body: JSON.stringify({ password }) });
+  if (!up.ok) { console.error("contest onRegistered: password sync failed", up.status, (await up.text().catch(() => "")).slice(0, 300)); return { created: false, email, exists: true, reason: "sync" }; }
+  return { created: false, email, exists: true, synced: true };
+}
+async function findUser(h, email) {
+  for (let page = 1; page <= 50; page++) {
+    const r = await fetch(`${SUPABASE_URL}/auth/v1/admin/users?page=${page}&per_page=200`, { headers: h });
+    if (!r.ok) return null;
+    const users = (await r.json()).users || [];
+    const u = users.find((x) => String(x.email || "").toLowerCase() === email);
+    if (u) return u;
+    if (users.length < 200) return null;
   }
-  return { created: false, email, error: true };
+  return null;
 }
 const ORG_GATE = "314159265358979"; // 与 src/lib/adminGate.ts 的 ADMIN_PW 一致(该口令本就在网页代码里,属软门禁)
 async function userOf(authToken) {
