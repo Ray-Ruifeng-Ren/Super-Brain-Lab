@@ -552,8 +552,8 @@ export function HomeworkRunner({ item, problems: initial, title, teach = false, 
         {/* 作答 */}
         {liveKeys && phase === "answer" && <div className="text-2xl font-semibold text-white/75">{tx("凭记忆填答案")} →</div>}
         {(phase === "answer" || phase === "feedback") && !glanceTeachColumn && !liveKeys && (
-          /* 2026-11-03 孟阳「平板键盘不全」:有竖式时平板横屏题在左、键盘在右(.answer-split) */
-          <div className={cn("flex w-full flex-col items-center gap-5", showColumn ? "max-w-4xl" : n2b || (isBead && teach) ? "max-w-6xl" : "max-w-md", showColumn && !teach && "answer-split", contest && "answer-compact")}>
+          /* 2026-11-03 孟阳「平板键盘不全」:有竖式时平板横屏题在左、键盘在右(.answer-split);2026-12-01 用户:乘除(算式一行)题在上、键盘在下,只有加减竖式左右分 */
+          <div className={cn("flex w-full flex-col items-center gap-5", showColumn ? "max-w-4xl" : n2b || (isBead && teach) ? "max-w-6xl" : "max-w-md", showColumn && !teach && !p.op && "answer-split", showColumn && !teach && !!p.op && "answer-md", contest && "answer-compact")}>
             {showColumn && <div className="answer-left w-full"><GlanceView p={p} scale={flashScale} bead={item.method === "bead"} tone={tone} /></div>}
             <div className={cn("flex w-full flex-col items-center gap-5", showColumn && !teach && "answer-right")}>
             {/* 2026-10-29 付海东「马拉松最后出答案,题目没消失」:数字滚完就不再显示(作答 / 揭晓答案时只出答案),不再留最后几行 + 横线 */}

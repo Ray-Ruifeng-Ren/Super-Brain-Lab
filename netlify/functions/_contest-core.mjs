@@ -263,9 +263,10 @@ export function makeCore({ get, set, list, hooks = {} }) {
       out.sort((p, q) => q.at - p.at);
       return { contests: out };
     },
-    // 只凭考号进赛前训练(2026-12-01 用户「输入自己的考号就可以直接模拟练习」):不登录、不验手机号。
+    // 凭考号进赛前训练(2026-12-01):需登录珠象(任意账号),输入考号即可,不要求考号与账号手机号一致。
     // 模拟练习只在本机出题判分、不碰比赛成绩,所以只回比赛公开设置 + 该考号的组别 / 项目;姓名打码、不回手机号。
-    async prepByExamNo(b) {
+    async prepByExamNo(b, user) {
+      if (!user) throw err(401, "请先登录珠象再进比赛备战"); // 2026-12-01 用户:备战必须登录
       const examNo = String(b.examNo || "").trim().toUpperCase();
       if (!/^[A-L]\d{4}$/.test(examNo)) throw err(400, "考号格式不对,例如 A1425");
       const cids = b.cid ? [String(b.cid)] : [...new Set((await list("own/")).map((k) => k.split("/").pop()))];

@@ -456,3 +456,6 @@ html.native body { overscroll-behavior-y: none; }
   /* 平板竖屏且已左右分栏:题列按整屏高排,不压矮 */
   @media (min-width: 700px) { .answer-compact.answer-split { gap: 2rem !important; } .answer-compact.answer-split .glance-box { height: calc(100dvh - 11rem) !important; } }
 }
+
+/* 乘除作答(2026-12-01 用户「乘除时题在上、键盘在下」):算式只有一行,题框按屏高收,保证题和整个键盘一屏放下(平板横屏也不被切) */
+.answer-md .glance-box { height: max(16vh, calc(100dvh - 33rem)) !important; }

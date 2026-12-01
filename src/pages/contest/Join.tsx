@@ -58,7 +58,7 @@ export default function ContestJoin() {
         </div>
         <p className="mt-4 text-sm text-[#5c4a30]">账号就是手机号 <b>{phone}</b>。请截图保存考号和密码,比赛当天在「正式赛场」登录。{done.updated && <b className="block text-[#9e2a2b]">报名信息已按本次提交更新,密码是新的,旧密码作废。</b>}</p>
         <div className="mx-auto mt-3 max-w-md rounded-xl bg-[#faf3e3] px-4 py-3 text-left text-sm text-[#5c4a30]">
-          <b>赛前训练不用登录</b>:点下面「去赛前训练」,或在珠象首页「比赛备战」输入考号 <b className="font-mono">{done.examNo}</b> 就能按比赛参数模拟练习。
+          <b>赛前训练</b>:登录珠象后点下面「去赛前训练」,或在珠象首页「比赛备战」输入考号 <b className="font-mono">{done.examNo}</b> 就能按比赛参数模拟练习。
           {done.account?.created && <> 这个手机号 + 密码也已开通为珠象账号(昵称 {done.name}),平时训练可以直接登录。</>}
         </div>
         <div className="mt-5 flex flex-wrap justify-center gap-3">
