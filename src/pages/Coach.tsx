@@ -21,9 +21,9 @@ import { createStudent, getGroups, getMembers, linkExistingStudent, newGroupId, 
 import { getMySeats } from "@/lib/coachAccess";
 import { toast } from "@/hooks/use-toast";
 import {
-  assignHomework, batchKey, fmtDate, fmtDur, genProblems, getCoachAssignments, getMyStudents, getReviews, getSubmissions,
+  assignHomework, batchKey, fmtDate, fmtDur, genProblems, getCoachAssignments, getMyStudents, getReviews, getSubmissions, getSubmissionResults,
   editAssignments, itemLabel, normalizeItem, problemExpr, reviewHomework, revokeAssignments, summarize, PROJECT_EMOJI,
-  type HwAssignment, type HwItem, type HwReview, type HwSubmission, type Student,
+  type HwAssignment, type HwItem, type HwResult, type HwReview, type HwSubmission, type Student,
 } from "@/lib/homework";
 import { cn } from "@/lib/utils";
 import { IS_NATIVE } from "@/lib/appEnv";
@@ -100,7 +100,7 @@ const Coach = () => {
     try {
       const [st, as, mb, q, gs] = await Promise.all([getMyStudents(), getCoachAssignments(), getMembers(), getMySeats(user.id), getGroups()]);
       const ids = as.map((a) => a.id);
-      const [s, r] = await Promise.all([getSubmissions(ids), getReviews(ids)]);
+      const [s, r] = await Promise.all([getSubmissions(ids, { light: true }), getReviews(ids)]); // 总览不带逐题明细,点开再取
       setStudents(st); setAssignments(as); setMembers(mb); setSeats(q); setGroups(gs); setSubs(s); setReviews(r);
       setDataState(fetchHealth.failed ? "partial" : "ok");
     } catch { setDataState("partial"); }
@@ -257,6 +257,17 @@ const Coach = () => {
 
   // ===== 完成情况 =====
   const [expanded, setExpanded] = useState<string | null>(null);
+  // 逐题明细按需取(总览只拿了对错数):点开哪份作业就取哪份的提交明细
+  const [detail, setDetail] = useState<Record<string, HwResult[]>>({});
+  useEffect(() => {
+    if (!expanded) return;
+    const need = subs.filter((x) => x.assignId === expanded && !x.results.length && !(x.id in detail)).map((x) => x.id);
+    if (!need.length) return;
+    let alive = true;
+    void getSubmissionResults(need).then((m) => { if (alive) setDetail((d) => ({ ...d, ...m })); });
+    return () => { alive = false; };
+  }, [expanded, subs, detail]);
+  const resOf = (x: HwSubmission): HwResult[] => (x.results.length ? x.results : detail[x.id] ?? []);
   const [reviewDraft, setReviewDraft] = useState<Record<string, { stars: number; comment: string }>>({});
   const latestReview = useMemo(() => {
     const m = new Map<string, HwReview>();
@@ -962,7 +973,8 @@ const Coach = () => {
                                   </div>
                                   {ip.first && (
                                     <div className="mt-1.5 flex flex-wrap gap-1">
-                                      {ip.first.results.map((r, k) => (
+                                      {ip.first && !resOf(ip.first).length && ip.first.total > 0 && <span className="text-[11px] text-muted-foreground">{tx("明细加载中…")}</span>}
+                                      {resOf(ip.first).map((r, k) => (
                                         <span key={k} title={`${problemExpr(r)} = ${answerText(r.answer, r.rem)}`} className={cn("rounded border px-1.5 py-0.5 font-mono-tabular text-[11px]", r.correct ? "border-emerald-400/50 bg-emerald-400/10 text-emerald-700" : "border-red-400/50 bg-red-400/10 text-red-700")}>
                                           {r.correct ? "✓" : `${r.given == null ? "—" : answerText(r.given, r.givenRem)}≠${answerText(r.answer, r.rem)}`}
                                         </span>
@@ -972,7 +984,7 @@ const Coach = () => {
                                   {ip.retries.map((rt, k) => (
                                     <div key={rt.id} className="mt-1 flex flex-wrap items-center gap-1 text-[11px] text-muted-foreground">
                                       <span>{T(`重做${k + 1}:`, `Redo ${k + 1}:`)}</span>
-                                      {rt.results.map((r, j) => <span key={j} className={cn("rounded border px-1 py-px font-mono-tabular", r.correct ? "border-emerald-400/40 text-emerald-700" : "border-red-400/40 text-red-700")}>{r.correct ? "✓" : `${r.given == null ? "—" : answerText(r.given, r.givenRem)}≠${answerText(r.answer, r.rem)}`}</span>)}
+                                      {resOf(rt).map((r, j) => <span key={j} className={cn("rounded border px-1 py-px font-mono-tabular", r.correct ? "border-emerald-400/40 text-emerald-700" : "border-red-400/40 text-red-700")}>{r.correct ? "✓" : `${r.given == null ? "—" : answerText(r.given, r.givenRem)}≠${answerText(r.answer, r.rem)}`}</span>)}
                                     </div>
                                   ))}
                                 </div>

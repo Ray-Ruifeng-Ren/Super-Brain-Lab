@@ -140,16 +140,16 @@ describe("教练端数据取全", () => {
     expect(got).toEqual(rows);
     expect(calls).toBe(4); // 3 页 + 1 次重试
   });
-  it("连续读失败:重试 3 次后标记 failed,页面才能提示老师", async () => {
+  it("连续读失败:重试 5 次后标记 failed,页面才能提示老师", async () => {
     const { fetchAllRows, fetchHealth } = await import("@/lib/fetchAll");
     fetchHealth.failed = false;
     let calls = 0;
     const got = await fetchAllRows<number>(async () => { calls++; return { data: null, error: new Error("down") }; });
     expect(got).toEqual([]);
-    expect(calls).toBe(3);
+    expect(calls).toBe(5);
     expect(fetchHealth.failed).toBe(true);
     fetchHealth.failed = false;
-  });
+  }, 15000); // 退避共约 6 秒
   it("正好整千行时再取一页确认结束", async () => {
     const { fetchAllRows } = await import("@/lib/fetchAll");
     const got = await fetchAllRows<number>(async (f, t) => ({ data: Array.from({ length: 2000 }, (_, i) => i).slice(f, t + 1) }));

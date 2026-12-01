@@ -123,7 +123,7 @@ export const ZH_EN_COACH: Record<string, string> = {
   // 登录门槛(2026-11-01)
   登录后才能使用: "Please log in to continue", "练习成绩、错题和进度都会保存在你的账号里。": "Your scores, mistakes and progress are saved to your account.", 返回首页: "Back to home",
   // 完成情况加载(2026-11-02)
-  "网络不稳定,有些成绩没有加载出来。这不代表学生没做,请点重试。": "Connection problem: some results didn't load. This doesn't mean students didn't do the work. Please retry.", 重试: "Retry", "正在加载学生的完成情况…": "Loading student progress…",
+  "网络不稳定,有些成绩没有加载出来。这不代表学生没做,请点重试。": "Connection problem: some results didn't load. This doesn't mean students didn't do the work. Please retry.", 重试: "Retry", "明细加载中…": "Loading details…", "正在加载学生的完成情况…": "Loading student progress…",
 };
 
 // 英文模式下的时长 / 日期格式(homework.ts 的 fmtDur 只出中文,这里补英文版)

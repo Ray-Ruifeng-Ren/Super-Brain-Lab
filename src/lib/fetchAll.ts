@@ -10,7 +10,7 @@ export async function fetchAllRows<T>(build: (from: number, to: number) => PageR
   const out: T[] = [];
   for (let from = 0; from < max; from += PAGE) {
     let r = await build(from, from + PAGE - 1);
-    for (let k = 1; r.error && k < 3; k++) { await new Promise((ok) => setTimeout(ok, 400 * k)); r = await build(from, from + PAGE - 1); } // 网络抖动重试,共 3 次
+    for (let k = 1; r.error && k < 5; k++) { await new Promise((ok) => setTimeout(ok, 600 * k)); r = await build(from, from + PAGE - 1); } // 网络抖动重试,共 5 次(2026-12-01 平板网络差 3 次不够)
     if (r.error) { console.warn("fetchAllRows", r.error); fetchHealth.failed = true; break; }
     const rows = (r.data ?? []) as T[];
     out.push(...rows);

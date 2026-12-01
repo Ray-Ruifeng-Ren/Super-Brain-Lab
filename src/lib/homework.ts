@@ -499,19 +499,36 @@ export async function getStudentAssignments(): Promise<HwAssignment[]> {
   return edited.filter((a) => !revoked.has(a.id)).map((a) => ({ ...a, coachNick: nick.get(a.coachId) }));
 }
 
-type SubmitRow = { id: string; user_id: string; created_at: string; meta: { assignId?: string; itemIdx?: number; results?: HwResult[]; correct?: number; total?: number; ms?: number; retry?: boolean } | null };
-const toSubmission = (r: SubmitRow): HwSubmission => ({
-  id: r.id, studentId: r.user_id, createdAt: r.created_at,
-  assignId: String(r.meta?.assignId ?? ""), itemIdx: Number(r.meta?.itemIdx ?? 0),
-  results: Array.isArray(r.meta?.results) ? r.meta!.results! : [],
-  correct: Number(r.meta?.correct ?? 0), total: Number(r.meta?.total ?? 0), ms: Number(r.meta?.ms ?? 0), retry: !!r.meta?.retry,
-});
+type SubmitRow = { id: string; user_id: string; created_at: string; meta?: { assignId?: string; itemIdx?: number; results?: HwResult[]; correct?: number; total?: number; ms?: number; retry?: boolean } | null;
+  assignId?: string; itemIdx?: number; correct?: number; total?: number; ms?: number; retry?: boolean }; // 后几项 = 精简查询(light)直接取出的字段
+const toSubmission = (r: SubmitRow): HwSubmission => {
+  const m = r.meta ?? r;
+  return {
+    id: r.id, studentId: r.user_id, createdAt: r.created_at,
+    assignId: String(m.assignId ?? ""), itemIdx: Number(m.itemIdx ?? 0),
+    results: Array.isArray(r.meta?.results) ? r.meta!.results! : [],
+    correct: Number(m.correct ?? 0), total: Number(m.total ?? 0), ms: Number(m.ms ?? 0), retry: m.retry === true || (m.retry as unknown) === "true",
+  };
+};
+// 2026-12-01 教练「完成情况总刷不出来,学生做了显示没做」:一位教练 1674 条提交带逐题明细共 ~3MB,平板网络差时 6 路并发大包读失败 → 整格显示未做。
+// 总览只要对错数 / 用时,精简查询只取这几个字段(约 1/8 大小);逐题明细点开那一份时再按 id 取(getSubmissionResults)。
+const SUBMIT_LIGHT = "id,user_id,created_at,assignId:meta->>assignId,itemIdx:meta->itemIdx,correct:meta->correct,total:meta->total,ms:meta->ms,retry:meta->retry";
 
-/** 一组作业的全部提交(含错题重做),按时间升序。 */
-export async function getSubmissions(assignIds: string[]): Promise<HwSubmission[]> {
+/** 一组作业的全部提交(含错题重做),按时间升序。light = 不带逐题明细(results 为空数组),教练总览用。 */
+export async function getSubmissions(assignIds: string[], opts: { light?: boolean } = {}): Promise<HwSubmission[]> {
   if (!assignIds.length) return [];
-  const rows = await forChunks(assignIds, (chunk) => fetchAllRows<SubmitRow>((f, t) => supabase.from("scores").select("id,user_id,created_at,meta").eq("game", "hw").eq("mode", "submit").in("meta->>assignId", chunk).order("created_at", { ascending: true }).order("id").range(f, t)));
+  const cols = opts.light ? SUBMIT_LIGHT : "id,user_id,created_at,meta";
+  const rows = await forChunks(assignIds, (chunk) => fetchAllRows<SubmitRow>((f, t) => supabase.from("scores").select(cols).eq("game", "hw").eq("mode", "submit").in("meta->>assignId", chunk).order("created_at", { ascending: true }).order("id").range(f, t)));
   return rows.map(toSubmission);
+}
+
+/** 按提交 id 取逐题明细(教练点开某份作业时用) */
+export async function getSubmissionResults(ids: string[]): Promise<Record<string, HwResult[]>> {
+  const out: Record<string, HwResult[]> = {};
+  if (!ids.length) return out;
+  const rows = await forChunks(ids, (chunk) => fetchAllRows<{ id: string; results: HwResult[] | null }>((f, t) => supabase.from("scores").select("id,results:meta->results").in("id", chunk).order("id").range(f, t)), 50, 3);
+  for (const r of rows) out[r.id] = Array.isArray(r.results) ? r.results : [];
+  return out;
 }
 
 export async function submitHomework(assignId: string, itemIdx: number, results: HwResult[], retry: boolean): Promise<{ ok: boolean; error?: string }> {
