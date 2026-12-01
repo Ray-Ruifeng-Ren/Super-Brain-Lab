@@ -24,7 +24,38 @@
     <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
   </head>
   <body>
-    <div id="root"></div>
+    <!-- 2026-12-01 用户视频「访问不进去」(Windows 国产浏览器整页白屏):启动前先显示加载中;脚本报错/超时把原因写在页面上,方便截图排查,并给刷新和备用地址。React 渲染后整块被替换。 -->
+    <div id="root"><div id="boot" style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#FBF5E6;color:#5a4220;font-family:system-ui,'PingFang SC','Microsoft YaHei',sans-serif;text-align:center;padding:24px">
+      <div style="font-size:28px;font-weight:900;color:#9c7a2e">珠象</div>
+      <div id="boot-msg" style="font-size:15px">正在加载…</div>
+      <div id="boot-help" style="display:none;max-width:420px;font-size:13px;line-height:1.7">
+        <div id="boot-err" style="display:none;margin:8px 0;padding:8px 10px;border-radius:8px;background:#fff;border:1px solid #e2cfa4;color:#9e2a2b;word-break:break-all;text-align:left;font-family:monospace;font-size:12px"></div>
+        <div style="margin:10px 0"><a href="javascript:location.reload()" style="display:inline-block;margin:4px;padding:8px 18px;border-radius:999px;background:#7a5520;color:#fff;text-decoration:none;font-weight:700">刷新重试</a><a id="boot-alt" href="https://superbrainlab-main.netlify.app/" style="display:inline-block;margin:4px;padding:8px 18px;border-radius:999px;border:1px solid #7a5520;color:#7a5520;text-decoration:none;font-weight:700">换备用地址打开</a></div>
+        <div style="color:#7a6a52">还是打不开:换 Chrome / Edge 浏览器试试;如果浏览器地址栏有「兼容模式」(闪电/e 图标),请切到「极速模式」。把这一页截图发给老师。</div>
+      </div>
+    </div></div>
+    <script>
+      (function () {
+        var shown = false, errs = [];
+        function help(msg) {
+          var b = document.getElementById("boot"); if (!b) return;
+          document.getElementById("boot-msg").innerHTML = msg;
+          document.getElementById("boot-help").style.display = "block";
+          var alt = document.getElementById("boot-alt");
+          if (alt) alt.href = "https://superbrainlab-main.netlify.app" + location.pathname + location.search + location.hash;
+          if (location.hostname.indexOf("netlify.app") >= 0 && alt) alt.style.display = "none";
+          if (errs.length) { var e = document.getElementById("boot-err"); e.style.display = "block"; e.textContent = errs.slice(0, 3).join("\n") + "\n" + navigator.userAgent; }
+          shown = true;
+        }
+        window.addEventListener("error", function (ev) {
+          var t = ev && (ev.message || (ev.target && (ev.target.src || ev.target.href) ? "加载失败:" + (ev.target.src || ev.target.href) : ""));
+          if (t) errs.push(t);
+          var tag = ev && ev.target && ev.target.tagName;
+          if (document.getElementById("boot") && (ev.message || tag === "SCRIPT")) help("页面没能打开"); // 图片/字体失败只记下,不打断加载
+        }, true);
+        setTimeout(function () { if (document.getElementById("boot")) help(errs.length ? "页面没能打开" : "加载得有点慢…"); }, 12000);
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
