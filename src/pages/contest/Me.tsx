@@ -1,5 +1,5 @@
 // /contest/me 正式赛场入口:手机号 + 密码登录 → 看到自己的考号 → 进入赛场(等组织者统一开始)。
-// 2026-12-01 起赛前训练搬到训练系统的「模拟备赛」(/prep),这里只管正式比赛。
+// 2026-12-01 起赛前训练搬到训练系统的「比赛备战」(/prep),这里只管正式比赛。
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Loader2, LogOut, Trophy, Dumbbell } from "lucide-react";
@@ -16,7 +16,7 @@ function Login({ onDone }: { onDone: () => void }) {
         <Field label="密码"><input className={inputCls} value={pw} type="password" inputMode="numeric" onChange={(e) => setPw(e.target.value)} onKeyDown={(e) => e.key === "Enter" && go()} /></Field>
         <Err msg={err} />
         <Btn onClick={go} disabled={busy || phone.length !== 11 || !pw} className="w-full py-3 text-base">{busy ? "登录中…" : "登 录"}</Btn>
-        <p className="text-center text-xs text-[#7a6a52]">赛前训练不用登录,输入考号就能练 → <Link to="/prep" className="underline">去模拟备赛</Link></p>
+        <p className="text-center text-xs text-[#7a6a52]">赛前训练不用登录,输入考号就能练 → <Link to="/prep" className="underline">去备战</Link></p>
       </Card>
     </Shell>
   );
@@ -46,8 +46,8 @@ export default function ContestMe() {
         ))}
         <Card className="flex flex-wrap items-center gap-3 bg-[#f6e7c1]">
           <Dumbbell className="h-6 w-6 text-[#9c7a2e]" />
-          <div className="min-w-0 flex-1 text-sm text-[#5c4a30]">比赛当天到了这里等组织者统一开始即可。<b>赛前训练</b>不用登录:珠象首页「模拟备赛」输入考号 {reg.examNo} 即可。</div>
-          <Link to={`/prep?cid=${c.id}&examNo=${reg.examNo}`}><Btn tone="dark" className="whitespace-nowrap">去模拟备赛</Btn></Link>
+          <div className="min-w-0 flex-1 text-sm text-[#5c4a30]">比赛当天到了这里等组织者统一开始即可。<b>赛前训练</b>不用登录:珠象首页「比赛备战」输入考号 {reg.examNo} 即可。</div>
+          <Link to={`/prep?cid=${c.id}&examNo=${reg.examNo}`}><Btn tone="dark" className="whitespace-nowrap">去备战训练</Btn></Link>
         </Card>
       </div>
     </Shell>

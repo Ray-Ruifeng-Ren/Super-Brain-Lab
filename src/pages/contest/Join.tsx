@@ -38,7 +38,7 @@ export default function ContestJoin() {
       }
       setDone(r);
       const l = await api<{ token: string }>("login", { cid, phone, password: r.password }); setToken(l.token);
-      // 报名即开珠象账号(2026-12-01):手机号 + 报名密码 = 珠象账号,这里顺手登录珠象,点「去赛前训练」直接进「模拟备赛」
+      // 报名即开珠象账号(2026-12-01):手机号 + 报名密码 = 珠象账号,这里顺手登录珠象,点「去赛前训练」直接进「比赛备战」
       if (r.account?.created && r.account.email) {
         try { const { error } = await supabase.auth.signInWithPassword({ email: r.account.email, password: r.password }); if (!error) setDone({ ...r, signedIn: true }); } catch { /* 登不上就让用户自己登 */ }
       }
@@ -58,7 +58,7 @@ export default function ContestJoin() {
         </div>
         <p className="mt-4 text-sm text-[#5c4a30]">账号就是手机号 <b>{phone}</b>。请截图保存考号和密码,比赛当天在「正式赛场」登录。{done.updated && <b className="block text-[#9e2a2b]">报名信息已按本次提交更新,密码是新的,旧密码作废。</b>}</p>
         <div className="mx-auto mt-3 max-w-md rounded-xl bg-[#faf3e3] px-4 py-3 text-left text-sm text-[#5c4a30]">
-          <b>赛前训练不用登录</b>:点下面「去赛前训练」,或在珠象首页「模拟备赛」输入考号 <b className="font-mono">{done.examNo}</b> 就能按比赛参数模拟练习。
+          <b>赛前训练不用登录</b>:点下面「去赛前训练」,或在珠象首页「比赛备战」输入考号 <b className="font-mono">{done.examNo}</b> 就能按比赛参数模拟练习。
           {done.account?.created && <> 这个手机号 + 密码也已开通为珠象账号(昵称 {done.name}),平时训练可以直接登录。</>}
         </div>
         <div className="mt-5 flex flex-wrap justify-center gap-3">
