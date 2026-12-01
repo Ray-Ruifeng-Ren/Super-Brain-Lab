@@ -115,8 +115,22 @@ export async function resetStudentPassword(studentId: string, newPassword: strin
 export async function searchProfiles(q: string): Promise<{ id: string; nickname: string }[]> {
   const needle = q.trim();
   if (needle.length < 1) return [];
-  const { data } = await supabase.from("profiles").select("id,nickname").ilike("nickname", `%${needle.replace(/[%_]/g, "")}%`).limit(20);
-  return ((data ?? []) as { id: string; nickname: string | null }[]).map((r) => ({ id: r.id, nickname: r.nickname || "(无昵称)" }));
+  const byNick = supabase.from("profiles").select("id,nickname").ilike("nickname", `%${needle.replace(/[%_]/g, "")}%`).limit(20)
+    .then(({ data }) => ((data ?? []) as { id: string; nickname: string | null }[]).map((r) => ({ id: r.id, nickname: r.nickname || "(无昵称)" })));
+  // 2026-12-01:输入的是手机号(比赛报名开的账号家长只知道手机号)→ 服务端按登录账号查
+  const isPhone = /^\+?[\d\s\-()]{6,20}$/.test(needle) && needle.replace(/\D/g, "").length >= 6;
+  const byPhone: Promise<{ id: string; nickname: string }[]> = isPhone ? (async () => {
+    try {
+      const authToken = (await supabase.auth.getSession()).data.session?.access_token;
+      if (!authToken) return [];
+      const r = await fetch(siteUrl("/.netlify/functions/login-alias"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ phone: needle, authToken }) });
+      const j = (await r.json().catch(() => ({}))) as { matches?: { id: string; nickname: string }[] };
+      return j.matches ?? [];
+    } catch { return []; }
+  })() : Promise.resolve([]);
+  const [a, b] = await Promise.all([byPhone, byNick]);
+  const seen = new Set<string>();
+  return [...a, ...b].filter((x) => (seen.has(x.id) ? false : (seen.add(x.id), true)));
 }
 export async function linkExistingStudent(info: { studentId: string; name: string; groupId: string }): Promise<{ ok: boolean; error?: string }> {
   const me = (await supabase.auth.getSession()).data.session?.user.id;

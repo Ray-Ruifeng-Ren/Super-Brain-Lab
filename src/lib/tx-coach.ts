@@ -30,7 +30,7 @@ export const ZH_EN_COACH: Record<string, string> = {
   添加已有账号: "Add an existing account",
   "学生自己注册过、或之前从班里移出的账号,按昵称搜索后直接加入,不占建号配额,学生无需操作。":
     "For students who signed up themselves or were removed earlier: search by nickname and add them. Doesn't use a seat; nothing for the student to do.",
-  输入昵称关键字: "Search nickname", 没有匹配的账号: "No matching accounts", 已在班里: "Already in class", 加入班级: "Add to class",
+  输入昵称关键字: "Search nickname", 输入昵称或手机号: "Nickname or phone number", 没有匹配的账号: "No matching accounts", 已在班里: "Already in class", 加入班级: "Add to class",
 
   // ===== 布置作业 =====
   给谁布置: "Assign to", "还没有学生,先到「班级管理」添加。": "No students yet. Add them under “Class” first.",

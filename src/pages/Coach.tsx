@@ -614,7 +614,7 @@ const Coach = () => {
                     <h2 className="font-bold">{tx("添加已有账号")}</h2>
                     <p className="mb-3 text-xs text-muted-foreground">{tx("学生自己注册过、或之前从班里移出的账号,按昵称搜索后直接加入,不占建号配额,学生无需操作。")}</p>
                     <div className="flex flex-wrap items-center gap-2">
-                      <input value={linkQ} onChange={(e) => setLinkQ(e.target.value)} onKeyDown={(e) => e.key === "Enter" && void searchLink()} placeholder={tx("输入昵称关键字")} maxLength={24} className="h-9 flex-1 min-w-[160px] rounded-md border border-input bg-background px-3 text-sm" />
+                      <input value={linkQ} onChange={(e) => setLinkQ(e.target.value)} onKeyDown={(e) => e.key === "Enter" && void searchLink()} placeholder={tx("输入昵称或手机号")} maxLength={24} className="h-9 flex-1 min-w-[160px] rounded-md border border-input bg-background px-3 text-sm" />
                       <select value={linkGroup} onChange={(e) => setLinkGroup(e.target.value)} className="h-9 rounded-md border border-input bg-background px-2 text-sm">
                         <option value="">{tx("未分班")}</option>
                         {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
