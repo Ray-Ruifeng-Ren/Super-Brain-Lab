@@ -2,6 +2,7 @@
 import { siteUrl } from "@/lib/appEnv";
 import { genProblems, itemLabel, normalizeItem, type HwItem, type HwProject, type HwProblem } from "@/lib/homework";
 import { supabase } from "@/integrations/supabase/client";
+import { ADMIN_PW, gateOpen } from "@/lib/adminGate";
 
 // 出题 / 呈现全部沿用训练系统:每个组别 × 项目的设置 = 教练布置作业用的 HwItem(题量 = item.n)+ 比赛限时分钟
 export interface Group { id: string; name: string }
@@ -36,6 +37,7 @@ export async function authToken(): Promise<string | null> {
 export async function api<T = Record<string, unknown>>(action: string, body: Record<string, unknown> = {}, asOrganizer = false): Promise<T> {
   const payload: Record<string, unknown> = { action, ...body };
   if (asOrganizer) payload.authToken = await authToken();
+  if (asOrganizer && gateOpen()) payload.gate = ADMIN_PW; // 共享组织者后台:口令门输对后,所有比赛都可见可管
   if (DEV_ADMIN) { try { const p = localStorage.getItem("contest:devPhone"); if (p) payload.devPhone = p; } catch { /* noop */ } } // 本地测「比赛备战」:当作这个手机号的账号
   const r = await fetch(siteUrl("/.netlify/functions/contest"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
   const j = await r.json().catch(() => ({ error: "网络出错" }));

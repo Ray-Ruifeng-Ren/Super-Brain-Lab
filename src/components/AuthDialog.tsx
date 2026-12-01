@@ -84,6 +84,13 @@ export function AuthDialog({ open, onOpenChange }: { open: boolean; onOpenChange
           .then((r) => (r.ok ? r.json() : null)).then((j) => (j?.account as string | null) ?? null).catch(() => null);
         if (alias) ({ error } = await supabase.auth.signInWithPassword({ email: alias, password: loginPwd.trim() }));
       }
+      // 比赛报名的选手(2026-12-01):手机号 + 报名密码第一次登录珠象时,账号还没开 → 核对报名密码后现开,再登一次
+      const cnPhone = identifier.replace(/[\s\-().]/g, "").replace(/^\+?86/, "");
+      if (error && /invalid login credentials/i.test(error.message) && /^1[3-9]\d{9}$/.test(cnPhone)) {
+        const acc = await fetch(siteUrl("/.netlify/functions/contest"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "ensureAccount", phone: cnPhone, password: loginPwd.trim() }) })
+          .then((r) => (r.ok ? r.json() : null)).catch(() => null) as { created?: boolean } | null;
+        if (acc?.created) ({ error } = await supabase.auth.signInWithPassword({ email: phoneToEmail("86", cnPhone), password: loginPwd.trim() }));
+      }
       if (error) throw error;
       toast({ title: tx("欢迎回来") });
       onOpenChange(false);

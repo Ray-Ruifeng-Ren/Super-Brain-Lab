@@ -74,7 +74,7 @@ const hideAnswer = (p) => { const { answer, rem, ...x } = p; return rem != null 
 // ---------- 业务 ----------
 export function makeCore({ get, set, list, hooks = {} }) {
   const meta = async (cid) => { const m = await get(`c/${cid}/meta`); if (!m) throw err(404, "比赛不存在"); return m; };
-  const mustOwn = async (cid, user) => { const m = await meta(cid); if (!user) throw err(401, "请先登录"); if (!user.admin && m.owner !== user.id) throw err(403, "只有比赛组织者可以操作"); return m; };
+  const mustOwn = async (cid, user) => { const m = await meta(cid); if (!user) throw err(401, "请先登录"); if (!user.admin && !user.org && m.owner !== user.id) throw err(403, "只有比赛组织者可以操作"); return m; };
   const tokenOf = async (token) => { const t = token && (await get(`tok/${token}`)); if (!t) throw err(401, "请重新登录"); return t; };
   const publicMeta = (m) => ({ id: m.id, title: m.title, groups: m.groups, events: m.events, cfg: m.cfg, regDeadline: m.regDeadline, venue: m.venue, date: m.date, coef: m.coef ?? null, lite: !!m.lite });
 
@@ -109,7 +109,8 @@ export function makeCore({ get, set, list, hooks = {} }) {
     },
     async myContests(_b, user) {
       if (!user) throw err(401, "请先登录");
-      const ids = (await list(`own/${user.id}/`)).map((k) => k.split("/").pop());
+      // 组织者后台不分账号(2026-12-01 用户「别人创建了我在这边也可以看,组织者后台都是一个」):管理员或带对口令的组织者看到所有比赛
+      const ids = [...new Set((await list(user.admin || user.org ? "own/" : `own/${user.id}/`)).map((k) => k.split("/").pop()))];
       const ms = (await Promise.all(ids.map((id) => get(`c/${id}/meta`)))).filter(Boolean).sort((a, b) => b.createdAt - a.createdAt);
       return { contests: ms.map(publicMeta) };
     },
@@ -309,7 +310,26 @@ export function makeCore({ get, set, list, hooks = {} }) {
       const cids = b.cid ? [b.cid] : (await list(`phone/${phone}/`)).map((k) => k.split("/").pop());
       for (const cid of cids.reverse()) {
         const r = await get(`c/${cid}/reg/${phone}`);
-        if (r && r.pw === sha(phone + ":" + pw)) { const token = randomBytes(18).toString("hex"); await set(`tok/${token}`, { cid, phone, at: now() }); return { token, cid }; }
+        if (r && r.pw === sha(phone + ":" + pw)) {
+          const token = randomBytes(18).toString("hex"); await set(`tok/${token}`, { cid, phone, at: now() });
+          try { await hooks.onRegistered?.({ phone, name: r.name, password: pw, age: r.age, isNew: true }); } catch { /* 开户失败不影响进赛场 */ }
+          return { token, cid };
+        }
+      }
+      throw err(401, "手机号或密码不对");
+    },
+    // 2026-12-01 用户「已经报名的也都自动开通珠象账号」:报名记录里只有密码的哈希,无法批量开户;
+    // 改为「第一次用报名手机号 + 报名密码登录珠象时现开」:核对报名密码 → 建 86<手机号>@phone 账号(密码 = 报名密码,昵称 = 报名姓名)。不改任何报名数据。
+    async ensureAccount(b) {
+      const phone = String(b.phone || "").replace(/\D/g, ""), pw = String(b.password || "").trim();
+      if (!/^1\d{10}$/.test(phone) || !pw) throw err(400, "手机号或密码不对");
+      const cids = (await list(`phone/${phone}/`)).map((k) => k.split("/").pop());
+      for (const cid of cids.reverse()) {
+        const r = await get(`c/${cid}/reg/${phone}`);
+        if (r && r.pw === sha(phone + ":" + pw)) {
+          const acc = (await hooks.onRegistered?.({ phone, name: r.name, password: pw, age: r.age, isNew: true })) ?? null;
+          return { created: !!acc?.created, exists: !!acc?.exists };
+        }
       }
       throw err(401, "手机号或密码不对");
     },

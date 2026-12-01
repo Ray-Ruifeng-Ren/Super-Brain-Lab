@@ -41,6 +41,7 @@ async function onRegistered({ phone, name, password, age, isNew }) {
   }
   return { created: false, email, error: true };
 }
+const ORG_GATE = "314159265358979"; // 与 src/lib/adminGate.ts 的 ADMIN_PW 一致(该口令本就在网页代码里,属软门禁)
 async function userOf(authToken) {
   if (!authToken) return null;
   const me = await fetch(`${SUPABASE_URL}/auth/v1/user`, { headers: { apikey: ANON, Authorization: `Bearer ${authToken}` } }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
@@ -55,9 +56,11 @@ async function userOf(authToken) {
 const inner = async (event) => {
   if (event.httpMethod !== "POST") return json(405, { error: "Method Not Allowed" });
   let body; try { body = JSON.parse(event.body || "{}"); } catch { return json(400, { error: "bad json" }); }
-  const { action, authToken, ...rest } = body;
+  const { action, authToken, gate, ...rest } = body;
   try {
     const user = await userOf(authToken);
+    // 组织者口令(与 /admin 同一个;网页「组织者后台」口令门输对后随请求带上):登录用户带对口令 = 共享组织者,能看能管所有比赛
+    if (user && gate === ORG_GATE) user.org = true;
     return json(200, await getCore()(action, rest, user));
   } catch (e) {
     return json(e.status || 500, { error: e.status ? e.message : "服务器出错,请稍后再试" });
