@@ -82,7 +82,7 @@ export default function ContestJoin() {
                 </div>); })}</div>
             </Field>
             <label className="flex items-start gap-2 text-xs leading-relaxed text-[#5c4a30]"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#7a5520]" />
-              我是选手本人或其监护人,同意主办方为本次比赛的报名审核、身份核对和成绩公布收集上述信息(身份证号、照片只给主办方核对使用,不公开)。</label>
+              {lite ? "我是选手本人或其监护人,同意主办方为本次活动的报名与成绩公布收集姓名、手机号等信息。" : "我是选手本人或其监护人,同意主办方为本次比赛的报名审核、身份核对和成绩公布收集上述信息(身份证号、照片只给主办方核对使用,不公开)。"}</label>
             <Err msg={err} />
             <Btn onClick={submit} disabled={busy || !name || !idOk || (!lite && !photo) || !agree || phone.length !== 11 || !events.length} className="w-full py-3 text-base">{busy ? "提交中…" : "确认提交"}</Btn>
             {(!idOk || (!lite && !photo) || !agree) && name && <p className="-mt-2 text-center text-xs text-[#a08b6a]">{!idOk ? "请填写正确的身份证号" : !lite && !photo ? "请上传选手照片" : "请勾选同意"}</p>}
