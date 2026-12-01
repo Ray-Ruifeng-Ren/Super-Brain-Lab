@@ -5,8 +5,8 @@ import { ClipboardList, Dumbbell, Trophy, Monitor, Settings2 } from "lucide-reac
 import { Shell, Card } from "./ui";
 
 const STAGES = [
-  { icon: ClipboardList, n: "① 报名", items: ["扫码报名(每场一个二维码)", "填写姓名 · 组别 · 项目 · 手机号", "自动生成考号 + 密码,同时开通珠象账号"] },
-  { icon: Dumbbell, n: "② 赛前训练", items: ["用报名手机号 + 密码登录珠象", "首页「比赛备战」,输入考号", "按组别和比赛参数模拟,速度可选"] },
+  { icon: ClipboardList, n: "① 报名", items: ["扫码报名(每场一个二维码)", "填写姓名 · 组别 · 项目 · 手机号", "自动生成考号 + 密码"] },
+  { icon: Dumbbell, n: "② 赛前训练", items: ["不用登录,输入考号即可", "按组别和比赛参数模拟,速度可选", "珠象首页「比赛备战」也能进"] },
   { icon: Trophy, n: "③ 正式比赛", items: ["比赛当天进「正式赛场」登录", "组织者统一开始,全部同时开始", "服务端统一计时,到点自动锁定"] },
   { icon: Monitor, n: "④ 出分", items: ["交卷即出做题数 · 正确数 · 得分", "组织者发布排名与奖项", "成绩按组别 × 项目导出"] },
 ];
@@ -17,7 +17,7 @@ export default function ContestHome() {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Link to="/prep" className="group"><Card className="h-full transition group-hover:-translate-y-0.5 group-hover:shadow-md">
           <Dumbbell className="h-8 w-8 text-[#9c7a2e]" /><h2 className="mt-2 text-xl font-black">赛前训练</h2>
-          <p className="mt-1 text-sm text-[#7a6a52]">登录珠象 → 「比赛备战」输入考号 → 按报名的组别和项目模拟比赛</p></Card></Link>
+          <p className="mt-1 text-sm text-[#7a6a52]">输入考号就能练,不用登录 · 按报名的组别和项目模拟比赛</p></Card></Link>
         <Link to="/contest/me" className="group"><Card className="h-full transition group-hover:-translate-y-0.5 group-hover:shadow-md">
           <Trophy className="h-8 w-8 text-[#9e2a2b]" /><h2 className="mt-2 text-xl font-black">正式赛场</h2>
           <p className="mt-1 text-sm text-[#7a6a52]">比赛当天用报名手机号登录,进入赛场等统一开始</p></Card></Link>

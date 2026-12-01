@@ -58,11 +58,8 @@ export default function ContestJoin() {
         </div>
         <p className="mt-4 text-sm text-[#5c4a30]">账号就是手机号 <b>{phone}</b>。请截图保存考号和密码,比赛当天在「正式赛场」登录。{done.updated && <b className="block text-[#9e2a2b]">报名信息已按本次提交更新,密码是新的,旧密码作废。</b>}</p>
         <div className="mx-auto mt-3 max-w-md rounded-xl bg-[#faf3e3] px-4 py-3 text-left text-sm text-[#5c4a30]">
-          {done.account?.created
-            ? <>这个手机号 + 密码<b>同时就是你的珠象账号</b>(昵称 {done.name}){done.signedIn ? ",已自动登录" : ""}。赛前训练在珠象首页的「比赛备战」这本书里,输入考号 <b className="font-mono">{done.examNo}</b> 即可。</>
-            : done.account?.exists
-            ? <>这个手机号之前已注册过珠象,<b>珠象的密码不变</b>(用你原来的密码登录珠象);上面的密码只用于比赛当天进赛场。赛前训练在珠象首页的「比赛备战」里,输入考号 <b className="font-mono">{done.examNo}</b>。</>
-            : <>赛前训练在珠象首页的「比赛备战」里:用这个手机号登录珠象后输入考号 <b className="font-mono">{done.examNo}</b>。</>}
+          <b>赛前训练不用登录</b>:点下面「去赛前训练」,或在珠象首页「比赛备战」输入考号 <b className="font-mono">{done.examNo}</b> 就能按比赛参数模拟练习。
+          {done.account?.created && <> 这个手机号 + 密码也已开通为珠象账号(昵称 {done.name}),平时训练可以直接登录。</>}
         </div>
         <div className="mt-5 flex flex-wrap justify-center gap-3">
           <Link to={`/prep?cid=${cid}&examNo=${done.examNo}`}><Btn className="flex items-center gap-1.5"><Dumbbell className="h-4 w-4" />去赛前训练</Btn></Link>

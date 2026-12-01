@@ -1,84 +1,69 @@
-// /prep 比赛备战(2026-12-01 用户「赛前训练放入我们的训练系统,增加一本书是比赛备战,需要输入考号」):
-// 报名时的手机号 + 密码就是珠象账号(昵称 = 报名姓名)→ 登录珠象后进这本书 → 列出这个手机号报过的比赛 → 输入考号核对 → 按比赛参数模拟训练(同赛场作答器)。
-// 报名成功页会带 ?cid=&examNo= 直接跳进来,自动核对考号。正式比赛仍走 /contest/me「进入赛场」。
+// /prep 比赛备战(2026-12-01 用户「输入自己的考号就可以直接模拟练习,不用手机号校验」):
+// 不登录:输入考号 → 找到报名的比赛 / 组别 / 项目 → 按比赛参数模拟训练(本机出题判分,不碰比赛成绩)。
+// 报名成功页 / 赛场页带 ?examNo=(可带 cid)直接进。正式比赛仍走 /contest/me(手机号 + 密码)。
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Loader2, Trophy, KeyRound, LogOut } from "lucide-react";
-import { api, setToken, type Contest, type Reg } from "@/lib/contest";
-import { RequireLogin } from "@/components/RequireLogin";
+import { Trophy, KeyRound, ArrowLeft } from "lucide-react";
+import { api, type Contest, type Reg } from "@/lib/contest";
 import { PracticeHub } from "./contest/Practice";
 import { Shell, Card, Btn, Field, inputCls, Err } from "./contest/ui";
 import { cn } from "@/lib/utils";
 
-type PrepC = { cid: string; title: string; date: string; groupName: string; events: string[]; at: number };
-type Me = { contest: Contest; reg: Reg; groupName: string };
+type Match = { contest: Contest; reg: Reg; groupName: string; date: string };
+const LAST = "prep:lastExamNo";
 
-function PrepInner() {
+export default function Prep() {
   const [sp] = useSearchParams();
-  const [list, setList] = useState<PrepC[] | null>(null), [err, setErr] = useState("");
-  const [cid, setCid] = useState(sp.get("cid") ?? ""), [examNo, setExamNo] = useState((sp.get("examNo") ?? "").toUpperCase());
-  const [busy, setBusy] = useState(false), [me, setMe] = useState<Me | null>(null);
+  const fromUrl = (sp.get("examNo") ?? "").toUpperCase();
+  const [examNo, setExamNo] = useState(() => { if (fromUrl) return fromUrl; try { return localStorage.getItem(LAST) ?? ""; } catch { return ""; } });
+  const [busy, setBusy] = useState(false), [err, setErr] = useState("");
+  const [matches, setMatches] = useState<Match[] | null>(null), [pick, setPick] = useState<Match | null>(null);
   const auto = useRef(false);
-  useEffect(() => {
-    api<{ contests: PrepC[] }>("prepContests", {}, true)
-      .then((r) => { setList(r.contests); if (!sp.get("cid") && r.contests.length === 1) setCid(r.contests[0].cid); })
-      .catch((e) => { setList([]); setErr((e as Error).message); });
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const go = useCallback(async (c = cid, n = examNo) => {
-    if (!c || !n) return;
+  const go = useCallback(async (n = examNo) => {
+    const no = n.trim().toUpperCase(); if (!no) return;
     setBusy(true); setErr("");
-    try { const r = await api<{ token: string }>("prepLogin", { cid: c, examNo: n }, true); setToken(r.token); setMe(await api<Me>("me", { token: r.token })); }
-    catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
-  }, [cid, examNo]);
-  // 报名成功页带着考号跳过来:自动核对一次
-  useEffect(() => { if (list && !auto.current && sp.get("cid") && sp.get("examNo")) { auto.current = true; void go(); } }, [list, go, sp]);
+    try {
+      const r = await api<{ matches: Match[] }>("prepByExamNo", { examNo: no, ...(sp.get("cid") ? { cid: sp.get("cid") } : {}) });
+      try { localStorage.setItem(LAST, no); } catch { /* noop */ }
+      setMatches(r.matches); setPick(r.matches.length === 1 ? r.matches[0] : null);
+    } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  }, [examNo, sp]);
+  useEffect(() => { if (fromUrl && !auto.current) { auto.current = true; void go(fromUrl); } }, [fromUrl, go]);
 
-  if (me) {
-    const { contest: c, reg } = me;
+  if (pick) {
+    const { contest: c, reg } = pick;
     return (
-      <Shell title="比赛备战" sub={c.title} right={<button onClick={() => { setToken(null); setMe(null); }} className="flex items-center gap-1 text-sm text-[#7a5520]"><LogOut className="h-4 w-4" />换一场</button>}>
+      <Shell title="比赛备战" sub={c.title} right={<button onClick={() => { setPick(null); setMatches(null); }} className="flex items-center gap-1 text-sm text-[#7a5520]"><ArrowLeft className="h-4 w-4" />换考号</button>}>
         <Card className="mb-4 flex flex-wrap items-center gap-4">
           <div><p className="text-xs text-[#7a6a52]">考号</p><p className="font-mono text-3xl font-black">{reg.examNo}</p></div>
-          <div><p className="text-xs text-[#7a6a52]">选手</p><p className="text-xl font-black">{reg.name} · {me.groupName}</p></div>
+          <div><p className="text-xs text-[#7a6a52]">选手</p><p className="text-xl font-black">{reg.name} · {pick.groupName}</p></div>
           <Link to="/contest/me" className="ml-auto"><Btn tone="red" className="flex items-center gap-2 px-5 py-2.5"><Trophy className="h-5 w-5" />比赛当天进赛场</Btn></Link>
         </Card>
-        <PracticeHub c={c} reg={reg} groupName={me.groupName} />
+        <PracticeHub c={c} reg={reg} groupName={pick.groupName} />
       </Shell>
     );
   }
   return (
-    <Shell title="比赛备战" sub="按报名的比赛参数模拟训练,和正式比赛一模一样">
-      {!list ? <div className="flex justify-center py-20"><Loader2 className="h-6 w-6 animate-spin text-[#9c7a2e]" /></div> : !list.length ? (
-        <Card className="space-y-3">
-          <p className="font-bold">这个账号还没有报名任何比赛</p>
-          <p className="text-sm text-[#7a6a52]">比赛备战要用<b>报名时填的手机号</b>登录珠象(报名成功后,手机号 + 初始密码会自动成为珠象账号)。如果你用别的账号登录了,请退出后换报名手机号登录。</p>
-          <Err msg={err} />
-          <Link to="/" className="text-sm text-[#7a5520] underline">返回首页</Link>
-        </Card>
-      ) : (
-        <Card className="space-y-4">
-          <Field label="选择比赛">
-            <div className="space-y-2">
-              {list.map((x) => (
-                <button key={x.cid} onClick={() => setCid(x.cid)} className={cn("block w-full rounded-xl border px-4 py-3 text-left", cid === x.cid ? "border-[#7a5520] bg-[#f6e7c1]" : "border-[#e2cfa4] bg-white")}>
-                  <p className="font-black">{x.title}</p>
-                  <p className="text-xs text-[#7a6a52]">{[x.date, x.groupName, x.events.join(" · ")].filter(Boolean).join(" · ")}</p>
-                </button>
-              ))}
-            </div>
-          </Field>
-          <Field label="考号(报名成功页上的考号,如 A1425)">
-            <input className={cn(inputCls, "font-mono text-xl uppercase")} value={examNo} autoCapitalize="characters" onChange={(e) => setExamNo(e.target.value.toUpperCase().replace(/\s/g, ""))} onKeyDown={(e) => e.key === "Enter" && go()} placeholder="输入考号" />
-          </Field>
-          <Err msg={err} />
-          <Btn onClick={() => go()} disabled={busy || !cid || !examNo} className="flex w-full items-center justify-center gap-2 py-3 text-base"><KeyRound className="h-5 w-5" />{busy ? "核对中…" : "进入备战"}</Btn>
-          <p className="text-xs text-[#7a6a52]">忘了考号?回到报名时的二维码再报一次(同一手机号会提示覆盖),成功页会重新显示考号。</p>
-        </Card>
-      )}
+    <Shell title="比赛备战" sub="输入考号,按报名的组别和项目模拟比赛,不用登录">
+      <Card className="mx-auto max-w-md space-y-4">
+        <Field label="考号(报名成功页上的考号,如 A1425)">
+          <input className={cn(inputCls, "font-mono text-2xl uppercase tracking-widest")} value={examNo} autoCapitalize="characters" autoFocus
+            onChange={(e) => setExamNo(e.target.value.toUpperCase().replace(/\s/g, ""))} onKeyDown={(e) => e.key === "Enter" && go()} placeholder="A1425" />
+        </Field>
+        <Err msg={err} />
+        <Btn onClick={() => go()} disabled={busy || !examNo} className="flex w-full items-center justify-center gap-2 py-3 text-base"><KeyRound className="h-5 w-5" />{busy ? "查找中…" : "开始备战"}</Btn>
+        {matches && matches.length > 1 && (
+          <div className="space-y-2">
+            <p className="text-sm font-bold text-[#7a5520]">这个考号在多场比赛里都有,选一场:</p>
+            {matches.map((m) => (
+              <button key={m.contest.id} onClick={() => setPick(m)} className="block w-full rounded-xl border border-[#e2cfa4] bg-white px-4 py-3 text-left">
+                <p className="font-black">{m.contest.title}</p><p className="text-xs text-[#7a6a52]">{[m.date, m.groupName, m.reg.name].filter(Boolean).join(" · ")}</p>
+              </button>
+            ))}
+          </div>
+        )}
+        <p className="text-xs text-[#7a6a52]">忘了考号?回到报名二维码,用同一个手机号再报一次,成功页会显示考号。</p>
+      </Card>
     </Shell>
   );
-}
-
-export default function Prep() {
-  return <RequireLogin><PrepInner /></RequireLogin>;
 }

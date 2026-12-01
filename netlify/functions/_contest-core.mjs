@@ -263,6 +263,23 @@ export function makeCore({ get, set, list, hooks = {} }) {
       out.sort((p, q) => q.at - p.at);
       return { contests: out };
     },
+    // 只凭考号进赛前训练(2026-12-01 用户「输入自己的考号就可以直接模拟练习」):不登录、不验手机号。
+    // 模拟练习只在本机出题判分、不碰比赛成绩,所以只回比赛公开设置 + 该考号的组别 / 项目;姓名打码、不回手机号。
+    async prepByExamNo(b) {
+      const examNo = String(b.examNo || "").trim().toUpperCase();
+      if (!/^[A-L]\d{4}$/.test(examNo)) throw err(400, "考号格式不对,例如 A1425");
+      const cids = b.cid ? [String(b.cid)] : [...new Set((await list("own/")).map((k) => k.split("/").pop()))];
+      const out = [];
+      for (const cid of cids) {
+        const no = await get(`c/${cid}/no/${examNo}`); if (!no?.phone) continue;
+        const r = await get(`c/${cid}/reg/${no.phone}`); const m = await get(`c/${cid}/meta`); if (!r || !m || r.examNo !== examNo) continue;
+        const nm = String(r.name || ""); const masked = nm.length <= 1 ? nm : nm[0] + "*".repeat(nm.length - 1);
+        out.push({ contest: publicMeta(m), reg: { phone: "", name: masked, group: r.group, events: r.events, examNo, at: r.at }, groupName: m.groups.find((g) => g.id === r.group)?.name ?? "", date: m.date || "", createdAt: m.createdAt || 0 });
+      }
+      if (!out.length) throw err(404, "没找到这个考号,请核对报名成功页上的考号");
+      out.sort((a, z) => z.createdAt - a.createdAt);
+      return { matches: out };
+    },
     async prepLogin(b, user) {
       if (!user?.phone) throw err(401, "请先用报名时的手机号登录珠象");
       const r = await get(`c/${b.cid}/reg/${user.phone}`); if (!r) throw err(404, "这个手机号没有报名这场比赛");
