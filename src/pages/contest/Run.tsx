@@ -10,13 +10,37 @@ import { cn } from "@/lib/utils";
 
 const noop = () => {};
 
-export function ContestRun({ cfg, problems, title, leftMs, onAnswer, startIdx = 0, runKey, onQuit, onLive }: {
-  cfg: Cfg; problems: Problem[]; title: string; leftMs: number;
+/** 开赛前选速度(2026-12-01 用户「比赛开始做题前可以设置快中慢,中间也能随时调,模拟和正式都生效」) */
+export function TierPicker({ cfg, value, onChange, dark }: { cfg: Cfg; value: number; onChange: (t: number) => void; dark?: boolean }) {
+  if (!tiersOf(cfg)) return null;
+  return (
+    <div className="flex flex-col items-center gap-2">
+      <p className={cn("text-sm font-bold", dark ? "text-[#E8CC8A]" : "text-[#7a5520]")}>选速度(比赛中右上角也能随时改)</p>
+      <div className={cn("flex gap-2 rounded-full p-1.5", dark ? "bg-black/40" : "bg-[#2B1A08]/10")}>
+        {TIER_NAMES.map((nm, k) => (
+          <button key={nm} type="button" onClick={() => onChange(k)}
+            className={cn("flex h-14 w-20 flex-col items-center justify-center rounded-full font-black transition-colors", value === k ? "bg-amber-400 text-black" : dark ? "text-white/80 hover:bg-white/10" : "text-[#5c4a30] hover:bg-white/60")}>
+            <span className="text-xl leading-none">{nm}</span><span className="mt-0.5 text-[10px] font-normal opacity-75">{tierText(cfg, k)}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const TIER_KEY = (k: string) => `contest:tier:${k}`;
+/** 记住选的速度档(按场次 / 项目),刷新或断线重进也接着用 */
+export const loadTier = (k: string): number => { try { const v = Number(localStorage.getItem(TIER_KEY(k))); return v >= 0 && v <= 2 && localStorage.getItem(TIER_KEY(k)) !== null ? v : DEFAULT_TIER; } catch { return DEFAULT_TIER; } };
+export const saveTier = (k: string, t: number) => { try { localStorage.setItem(TIER_KEY(k), String(t)); } catch { /* noop */ } };
+
+export function ContestRun({ cfg, problems, title, leftMs, onAnswer, startIdx = 0, runKey, onQuit, onLive, initialTier, onTierChange }: {
+  cfg: Cfg; problems: Problem[]; title: string; leftMs: number; initialTier?: number; onTierChange?: (t: number) => void;
   onAnswer: (idx: number, r: HwResult, tier: number) => void; startIdx?: number; runKey: string; onQuit?: () => void;
   /** 大屏直播:上报第几题 / 看题或作答 / 已输入几位 / 速度档 */
   onLive?: (ev: { idx: number; phase: "play" | "answer"; typed: number; tier: number }) => void;
 }) {
-  const [tier, setTier] = useState(DEFAULT_TIER);
+  const [tier, setTierState] = useState(initialTier ?? DEFAULT_TIER);
+  const setTier = (k: number) => { setTierState(k); onTierChange?.(k); };
   const tierRef = useRef(tier); tierRef.current = tier;
   const lastEv = useRef<{ idx: number; phase: "play" | "answer"; typed: number } | null>(null);
   const liveFn = useCallback((ev: { idx: number; phase: "play" | "answer"; typed: number }) => { lastEv.current = ev; onLive?.({ ...ev, tier: tierRef.current }); }, [onLive]);

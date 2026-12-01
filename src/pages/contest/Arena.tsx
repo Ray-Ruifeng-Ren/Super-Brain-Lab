@@ -5,7 +5,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Loader2, Lock } from "lucide-react";
 import { api, getToken, normCfg, serverNow, STATUS_NAME, syncClock, type Cfg, type Contest, type Problem, type Reg, type State } from "@/lib/contest";
 import type { HwResult } from "@/lib/homework";
-import { ContestRun } from "./Run";
+import { ContestRun, TierPicker, loadTier, saveTier } from "./Run";
 import { Card } from "./ui";
 
 interface Poll { now: number; state: State; mine?: boolean; live?: boolean; cfg?: Cfg; progress?: { answered: number; correct: number; done: number[] } | null; problems?: Problem[] }
@@ -95,9 +95,14 @@ export default function ContestArena() {
   const counting = st.status === "running" && st.startAt && t < st.startAt;
   const over = st.sid && (st.status === "ended" || (st.status === "running" && st.endAt && t >= st.endAt));
 
-  if (running && poll.mine && poll.cfg && problems) {
-    return <ContestRun runKey={st.sid!} cfg={normCfg(poll.cfg, ev?.project)} problems={problems} title={`${me.reg.examNo} ${me.reg.name} · ${g?.name} · ${ev?.name}`}
-      leftMs={(st.endAt ?? 0) - t} onAnswer={onAnswer} startIdx={startIdx} onLive={poll.live ? onLive : undefined} />; {/* 刚切上大屏:onLive 从无到有,作答器立刻补报当前状态 */}
+  // 开赛前在候场 / 倒数界面选好速度,比赛中右上角仍可随时改;按场次记住,刷新断线重进接着用(2026-12-01 用户)
+  const tierKey = `arena:${st.sid ?? ""}`;
+  const cfgNow = poll.mine && poll.cfg ? normCfg(poll.cfg, ev?.project) : null;
+  const pickTier = (k: number) => { saveTier(tierKey, k); tick((x) => x + 1); };
+  if (running && cfgNow && problems) {
+    return <ContestRun runKey={st.sid!} cfg={cfgNow} problems={problems} title={`${me.reg.examNo} ${me.reg.name} · ${g?.name} · ${ev?.name}`}
+      leftMs={(st.endAt ?? 0) - t} onAnswer={onAnswer} startIdx={startIdx} onLive={poll.live ? onLive : undefined}
+      initialTier={loadTier(tierKey)} onTierChange={(k) => saveTier(tierKey, k)} />; {/* 刚切上大屏:onLive 从无到有,作答器立刻补报当前状态 */}
   }
 
   return (
@@ -127,9 +132,13 @@ export default function ContestArena() {
             <p className="mt-4 text-sm text-[#7a6a52]">名次请看大屏</p>
           </Card>
         ) : st.status === "ready" ? (
-          <Wait title="已入座" sub={`${g?.name} · ${ev?.name} · 等待裁判口令,全部平板将同时开始`} big={me.reg.examNo} photo={me.reg.thumb} />
+          <div className="flex flex-col items-center gap-6">
+            <Wait title="已入座" sub={`${g?.name} · ${ev?.name} · 等待裁判口令,全部平板将同时开始`} big={me.reg.examNo} photo={me.reg.thumb} />
+            {cfgNow && <TierPicker cfg={cfgNow} value={loadTier(tierKey)} onChange={pickTier} />}
+          </div>
         ) : counting ? (
-          <div className="text-center"><p className="text-xl font-bold text-[#7a5520]">全部平板同时开始</p><p className="font-mono text-[12rem] font-black leading-none text-[#9e2a2b]">{Math.ceil(((st.startAt ?? 0) - t) / 1000)}</p></div>
+          <div className="flex flex-col items-center gap-4 text-center"><p className="text-xl font-bold text-[#7a5520]">全部平板同时开始</p><p className="font-mono text-[10rem] font-black leading-none text-[#9e2a2b]">{Math.ceil(((st.startAt ?? 0) - t) / 1000)}</p>
+            {cfgNow && <TierPicker cfg={cfgNow} value={loadTier(tierKey)} onChange={pickTier} />}</div>
         ) : <Loader2 className="h-8 w-8 animate-spin text-[#9c7a2e]" />}
       </main>
       <footer className="px-5 py-2 text-right text-xs text-[#7a6a52]"><Link to="/contest/me" className="underline">返回训练</Link></footer>

@@ -3,15 +3,18 @@
 // 2026-12-01 起从 /contest/me 搬到训练系统的「比赛备战」(/prep),赛场页只管正式比赛。
 import { useCallback, useEffect, useState } from "react";
 import { Lock, Play } from "lucide-react";
-import { cfgOf, cfgText, contestProblems, tiersOf, tierText, TIER_NAMES, type Contest, type Ev, type Reg } from "@/lib/contest";
+import { cfgOf, cfgText, contestProblems, tiersOf, type Contest, type Ev, type Reg } from "@/lib/contest";
 import type { HwProblem, HwResult } from "@/lib/homework";
-import { ContestRun } from "./Run";
+import { ContestRun, TierPicker, loadTier, saveTier } from "./Run";
 import { Card, Btn } from "./ui";
 
 export function Practice({ c, reg, ev, onClose }: { c: Contest; reg: Reg; ev: Ev; onClose: () => void }) {
   const cfg = cfgOf(c, reg.group, ev.id);
   const [run, setRun] = useState<{ problems: HwProblem[]; startAt: number; endAt: number; key: string } | null>(null);
   const [score, setScore] = useState({ answered: 0, correct: 0 });
+  const tierKey = `prep:${c.id}:${reg.group}:${ev.id}`;
+  const [tier, setTierState] = useState(() => loadTier(tierKey));
+  const setTier = useCallback((t: number) => { setTierState(t); saveTier(tierKey, t); }, [tierKey]);
   const [, tick] = useState(0);
   useEffect(() => { if (!run) return; const t = setInterval(() => tick((x) => x + 1), 200); return () => clearInterval(t); }, [run]);
   const onAnswer = useCallback((_i: number, r: HwResult) => setScore((x) => ({ answered: x.answered + 1, correct: x.correct + (r.correct ? 1 : 0) })), []);
@@ -19,8 +22,8 @@ export function Practice({ c, reg, ev, onClose }: { c: Contest; reg: Reg; ev: Ev
   const quit = useCallback(() => setRun((r) => (r ? { ...r, endAt: Date.now() } : r)), []);
   if (run) {
     const t = Date.now();
-    if (t < run.startAt) return <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#f3e9d2]"><p className="text-xl font-bold text-[#7a5520]">模拟比赛 · {ev.name} · 限时 {cfg.minutes} 分钟</p><p className="font-mono text-[12rem] font-black leading-none text-[#9e2a2b]">{Math.ceil((run.startAt - t) / 1000)}</p></div>;
-    if (t < run.endAt) return <ContestRun runKey={run.key} cfg={cfg} problems={run.problems} title={`${ev.name} · 模拟比赛`} leftMs={run.endAt - t} onAnswer={onAnswer} onQuit={quit} />;
+    if (t < run.startAt) return <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-[#f3e9d2]"><p className="text-xl font-bold text-[#7a5520]">模拟比赛 · {ev.name} · 限时 {cfg.minutes} 分钟</p><p className="font-mono text-[10rem] font-black leading-none text-[#9e2a2b]">{Math.ceil((run.startAt - t) / 1000)}</p><TierPicker cfg={cfg} value={tier} onChange={setTier} /></div>;
+    if (t < run.endAt) return <ContestRun runKey={run.key} cfg={cfg} problems={run.problems} title={`${ev.name} · 模拟比赛`} leftMs={run.endAt - t} onAnswer={onAnswer} onQuit={quit} initialTier={tier} onTierChange={setTier} />;
     return (
       <Card className="text-center">
         <Lock className="mx-auto h-10 w-10 text-[#9e2a2b]" />
@@ -37,7 +40,7 @@ export function Practice({ c, reg, ev, onClose }: { c: Contest; reg: Reg; ev: Ev
     <Card className="space-y-4">
       <div className="flex items-center gap-3"><b className="text-lg">{ev.name} · 赛前训练</b><button onClick={onClose} className="ml-auto text-sm text-[#7a5520] underline">返回</button></div>
       <p className="text-sm text-[#7a6a52]">完全模拟 {c.groups.find((g) => g.id === reg.group)?.name} 的比赛:{cfgText(cfg)}</p>
-      {tiersOf(cfg) && <p className="text-sm text-[#7a6a52]">比赛中可在屏幕右上角选速度:{TIER_NAMES.map((nm, k) => `${nm}(${tierText(cfg, k)})`).join(" · ")}</p>}
+      {tiersOf(cfg) && <div className="py-2"><TierPicker cfg={cfg} value={tier} onChange={setTier} /></div>}
       <Btn onClick={go} className="flex items-center gap-1.5"><Play className="h-4 w-4" />开始模拟比赛(限时 {cfg.minutes} 分钟)</Btn>
     </Card>
   );
