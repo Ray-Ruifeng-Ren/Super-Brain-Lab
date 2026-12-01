@@ -18,14 +18,22 @@ export default function ContestJoin() {
   const lite = !!c?.lite; // 线上活动:免身份证与照片(2026-11-29)
   const idOk = lite ? true : idValid(idNo), age = idValid(idNo) ? ageFromId(idNo) : null;
   const [busy, setBusy] = useState(false), [err, setErr] = useState("");
-  const [done, setDone] = useState<{ examNo: string; password: string; name: string; group: string } | null>(null);
+  const [done, setDone] = useState<{ examNo: string; password: string; name: string; group: string; updated?: boolean } | null>(null);
   useEffect(() => { api<{ contest: Contest }>("contestInfo", { cid }).then((r) => { setC(r.contest); setGroup(r.contest.groups[0]?.id ?? ""); }).catch((e) => setLoadErr(e.message)); }, [cid]);
   const closed = !!c?.regDeadline && Date.now() > new Date(c.regDeadline).getTime();
 
   const submit = async () => {
     setErr(""); setBusy(true);
     try {
-      const r = await api<{ examNo: string; password: string; name: string; group: string }>("register", { cid, name, phone, school, group, events, idNo, photo: photo?.photo, thumb: photo?.thumb });
+      const body = { cid, name, phone, school, group, events, idNo, photo: photo?.photo, thumb: photo?.thumb };
+      let r: { examNo: string; password: string; name: string; group: string; updated?: boolean };
+      try { r = await api("register", body); }
+      catch (e) {
+        // 同一手机号再报:弹窗确认后覆盖(2026-12-01 用户「以最新提交的为准」)
+        if (!/已经报过名/.test((e as Error).message)) throw e;
+        if (!window.confirm("这个手机号已经报过名了。\n要用这次填写的信息覆盖之前的报名吗?\n姓名、组别、项目都以这次为准,并重新生成一个新密码。")) { setBusy(false); return; }
+        r = await api("register", { ...body, overwrite: true });
+      }
       setDone(r);
       const l = await api<{ token: string }>("login", { cid, phone, password: r.password }); setToken(l.token);
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
@@ -42,7 +50,7 @@ export default function ContestJoin() {
           <div className="rounded-xl bg-[#f6e7c1] p-3"><p className="text-xs text-[#7a5520]">考号</p><p className="font-mono text-3xl font-black">{done.examNo}</p></div>
           <div className="rounded-xl bg-[#f6e7c1] p-3"><p className="text-xs text-[#7a5520]">初始密码</p><p className="font-mono text-3xl font-black">{done.password}</p></div>
         </div>
-        <p className="mt-4 text-sm text-[#5c4a30]">账号就是手机号 <b>{phone}</b>。请截图保存考号和密码,比赛当天在平板上登录。</p>
+        <p className="mt-4 text-sm text-[#5c4a30]">账号就是手机号 <b>{phone}</b>。请截图保存考号和密码,比赛当天在平板上登录。{done.updated && <b className="block text-[#9e2a2b]">报名信息已按本次提交更新,密码是新的,旧密码作废。</b>}</p>
         <Link to="/contest/me"><Btn className="mt-5">去赛前训练</Btn></Link>
       </Card>
     </Shell>

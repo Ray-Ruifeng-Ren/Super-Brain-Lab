@@ -266,17 +266,20 @@ export function makeCore({ get, set, list }) {
       const age = idValid(idNo) ? ageFromId(idNo) : null;
       const hasPhoto = isJpeg(b.photo, 400000) && isJpeg(b.thumb, 40000);
       if (!lite && !hasPhoto) throw err(400, "请上传本人照片");
-      if (await get(`c/${m.id}/reg/${phone}`)) throw err(409, "这个手机号已经报过名了,直接用手机号登录");
-      if (idNo) for (const k of await list(`c/${m.id}/reg/`)) { const o = await get(k); if (o?.idNo && o.idNo === idNo) throw err(409, "这个身份证号已经报过名了"); }
+      // 同一手机号再报(2026-12-01 用户):不直接拒绝,前端弹窗确认后带 overwrite 重交,以最新提交为准(组别变了换考号,密码重新生成)
+      const old = await get(`c/${m.id}/reg/${phone}`);
+      if (old && !b.overwrite) throw err(409, "这个手机号已经报过名了");
+      if (idNo) for (const k of await list(`c/${m.id}/reg/`)) { const o = await get(k); if (o?.idNo && o.idNo === idNo && o.phone !== phone) throw err(409, "这个身份证号已经报过名了"); }
       const gi = m.groups.indexOf(g);
-      let examNo = "";
+      let examNo = old && old.group === g.id ? old.examNo : "";
       for (let t = 0; t < 50 && !examNo; t++) { const c = `${"ABCDEFGHIJKL"[gi]}${String(randomInt(1, 10000)).padStart(4, "0")}`; if (!(await get(`c/${m.id}/no/${c}`))) examNo = c; }
+      if (old && old.examNo !== examNo) await set(`c/${m.id}/no/${old.examNo}`, null); // 换组别:旧考号释放
       await set(`c/${m.id}/no/${examNo}`, { phone });
       const pw = String(randomInt(100000, 1000000));
-      const r = { phone, name, group: g.id, events, examNo, school: clean(b.school, 30), idNo: idNo || "", age, thumb: hasPhoto ? b.thumb : "", hasPhoto, pw: sha(phone + ":" + pw), at: now() };
+      const r = { phone, name, group: g.id, events, examNo, school: clean(b.school, 30), idNo: idNo || (old?.idNo ?? ""), age: age ?? old?.age ?? null, thumb: hasPhoto ? b.thumb : (old?.thumb ?? ""), hasPhoto: hasPhoto || !!old?.hasPhoto, pw: sha(phone + ":" + pw), at: old?.at ?? now(), ...(old ? { updatedAt: now() } : {}) };
       if (hasPhoto) await set(`c/${m.id}/photo/${phone}`, b.photo);
       await set(`c/${m.id}/reg/${phone}`, r); await set(`phone/${phone}/${m.id}`, { at: now() });
-      return { examNo, password: pw, name, group: g.name };
+      return { examNo, password: pw, name, group: g.name, updated: !!old };
     },
     async login(b) {
       const phone = String(b.phone || "").replace(/\D/g, ""), pw = String(b.password || "");
