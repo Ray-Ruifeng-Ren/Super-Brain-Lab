@@ -115,6 +115,13 @@ export function contestProblems(c: Cfg): HwProblem[] {
   return out.slice(0, 450);
 }
 
+/** 报名页用的一句话(2026-12-01 布施「这块略显凌乱」):段数 · 首段→末段 · 限时 · 分值,完整阶梯点「题型详情」再展开 */
+export const cfgBrief = (c: Cfg): string => {
+  const segs = segmentsOf(c), t = tiersOf(c);
+  const dg = (it: HwItem) => it.op === "mul" ? `${it.mulA}位×${it.mulB}位` : it.op === "div" ? `除数${it.divD}位商${it.divQ}位` : it.project === "bead" ? `${it.beadDigits}位` : `${it.digits}位${it.count}笔`;
+  const range = segs.length > 1 ? `${dg(segs[0])} → ${dg(segs[segs.length - 1])}` : dg(segs[0]);
+  return `${segs.length > 1 ? `${segs.length} 段阶梯 · ` : ""}${range} · 限时 ${c.minutes} 分钟 · 每题 ${pointsOf(c)} 分${t ? " · 速度可选" : ""}`;
+};
 export const cfgText = (c?: Cfg) => {
   if (!c) return "";
   const segs = segmentsOf(c), t = tiersOf(c);

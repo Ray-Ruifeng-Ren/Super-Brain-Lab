@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Camera, CheckCircle2, Loader2 } from "lucide-react";
-import { ageFromId, api, cfgOf, cfgText, idValid, setToken, shrinkPhoto, type Contest } from "@/lib/contest";
+import { ageFromId, api, cfgOf, cfgText, cfgBrief, idValid, setToken, shrinkPhoto, type Contest } from "@/lib/contest";
 import { Shell, Card, Btn, Field, inputCls, Err } from "./ui";
 import { cn } from "@/lib/utils";
 
@@ -12,6 +12,7 @@ export default function ContestJoin() {
   const [loadErr, setLoadErr] = useState("");
   const [name, setName] = useState(""), [phone, setPhone] = useState(""), [school, setSchool] = useState("");
   const [group, setGroup] = useState(""), [events, setEvents] = useState<string[]>([]);
+  const [detail, setDetail] = useState<Set<string>>(new Set()); // 展开了题型详情的项目
   const [idNo, setIdNo] = useState(""), [photo, setPhoto] = useState<{ photo: string; thumb: string } | null>(null), [agree, setAgree] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const lite = !!c?.lite; // 线上活动:免身份证与照片(2026-11-29)
@@ -71,10 +72,14 @@ export default function ContestJoin() {
               <div className="flex flex-wrap gap-2">{c.groups.map((g) => <button key={g.id} onClick={() => setGroup(g.id)} className={cn("rounded-full border px-4 py-2 text-sm font-bold", group === g.id ? "border-[#7a5520] bg-[#7a5520] text-white" : "border-[#d9c39b] bg-white text-[#7a5520]")}>{g.name}</button>)}</div>
             </Field>
             <Field label="项目(可多选)">
-              <div className="space-y-2">{c.events.filter((e) => c.cfg?.[group]?.[e.id] != null).map((e) => { const on = events.includes(e.id); return (
-                <button key={e.id} onClick={() => setEvents((xs) => (on ? xs.filter((x) => x !== e.id) : [...xs, e.id]))} className={cn("flex w-full items-center justify-between rounded-xl border px-4 py-3 text-left", on ? "border-[#9c7a2e] bg-[#f6e7c1]" : "border-[#e2cfa4] bg-white")}>
-                  <span className="font-bold">{e.name}</span><span className="text-xs text-[#7a6a52]">{cfgText(cfgOf(c, group, e.id))}</span>
-                </button>); })}</div>
+              <div className="space-y-2">{c.events.filter((e) => c.cfg?.[group]?.[e.id] != null).map((e) => { const on = events.includes(e.id), cf = cfgOf(c, group, e.id), open = detail.has(e.id); return (
+                <div key={e.id} className={cn("rounded-xl border px-4 py-3", on ? "border-[#9c7a2e] bg-[#f6e7c1]" : "border-[#e2cfa4] bg-white")}>
+                  <button onClick={() => setEvents((xs) => (on ? xs.filter((x) => x !== e.id) : [...xs, e.id]))} className="flex w-full items-center justify-between text-left">
+                    <span className="text-base font-bold">{e.name}</span><span className={cn("rounded-full px-2.5 py-0.5 text-xs font-bold", on ? "bg-[#7a5520] text-white" : "border border-[#d9c39b] text-[#7a6a52]")}>{on ? "已选 ✓" : "报名"}</span>
+                  </button>
+                  <p className="mt-1.5 text-xs text-[#7a6a52]">{cfgBrief(cf)} · <button type="button" className="underline" onClick={() => setDetail((d) => { const n = new Set(d); if (n.has(e.id)) n.delete(e.id); else n.add(e.id); return n; })}>{open ? "收起" : "题型详情"}</button></p>
+                  {open && <p className="mt-1 text-[11px] leading-relaxed text-[#8a7e70]">{cfgText(cf)}</p>}
+                </div>); })}</div>
             </Field>
             <label className="flex items-start gap-2 text-xs leading-relaxed text-[#5c4a30]"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#7a5520]" />
               我是选手本人或其监护人,同意主办方为本次比赛的报名审核、身份核对和成绩公布收集上述信息(身份证号、照片只给主办方核对使用,不公开)。</label>
