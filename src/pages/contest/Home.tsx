@@ -1,7 +1,7 @@
 // /contest 比赛系统首页:只给选手 / 家长看 —— 赛前训练(训练系统「比赛备战」)与正式赛场两个入口。
-// 2026-12-01 用户「保证用户看不到组织者后台和排名」:组织者后台(/contest/admin)和大屏(/contest/screen/:id)不在这里露出,且都加了口令门。
+// 2026-12-01 用户:组织者后台 / 大屏的卡保留,但点进去要输口令(AdminGate,与 /admin 同一口令),不输口令什么都看不到。
 import { Link } from "react-router-dom";
-import { ClipboardList, Dumbbell, Trophy, Monitor } from "lucide-react";
+import { ClipboardList, Dumbbell, Trophy, Monitor, Settings2 } from "lucide-react";
 import { Shell, Card } from "./ui";
 
 const STAGES = [
@@ -14,13 +14,20 @@ const STAGES = [
 export default function ContestHome() {
   return (
     <Shell title="珠象比赛系统" sub="报名 → 赛前训练 → 正式比赛 → 出分" wide>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Link to="/prep" className="group"><Card className="h-full transition group-hover:-translate-y-0.5 group-hover:shadow-md">
-          <Dumbbell className="h-8 w-8 text-[#9c7a2e]" /><h2 className="mt-2 text-xl font-black">赛前训练(比赛备战)</h2>
-          <p className="mt-1 text-sm text-[#7a6a52]">登录珠象 → 输入考号 → 按你报名的组别和项目模拟比赛,随时练</p></Card></Link>
-        <Link to="/contest/me" className="group"><Card className="h-full bg-[#2B1A08]/95 text-[#F6E7C1] transition group-hover:-translate-y-0.5 group-hover:shadow-md">
-          <Trophy className="h-8 w-8 text-[#E8CC8A]" /><h2 className="mt-2 text-xl font-black text-[#FBF5E6]">正式赛场</h2>
-          <p className="mt-1 text-sm text-[#D9C69E]">比赛当天在这里用报名手机号登录,进入赛场等统一开始</p></Card></Link>
+          <Dumbbell className="h-8 w-8 text-[#9c7a2e]" /><h2 className="mt-2 text-xl font-black">赛前训练</h2>
+          <p className="mt-1 text-sm text-[#7a6a52]">登录珠象 → 「比赛备战」输入考号 → 按报名的组别和项目模拟比赛</p></Card></Link>
+        <Link to="/contest/me" className="group"><Card className="h-full transition group-hover:-translate-y-0.5 group-hover:shadow-md">
+          <Trophy className="h-8 w-8 text-[#9e2a2b]" /><h2 className="mt-2 text-xl font-black">正式赛场</h2>
+          <p className="mt-1 text-sm text-[#7a6a52]">比赛当天用报名手机号登录,进入赛场等统一开始</p></Card></Link>
+        {/* 组织者两张卡保留(2026-12-01 用户「这两个不要去掉,只是点击的时候需要输入口令」):点进去先输口令 */}
+        <Link to="/contest/admin" className="group"><Card className="h-full transition group-hover:-translate-y-0.5 group-hover:shadow-md">
+          <Settings2 className="h-8 w-8 text-[#9c7a2e]" /><h2 className="mt-2 text-xl font-black">组织者后台 <span className="align-middle text-xs font-bold text-[#a08b6a]">🔒 需口令</span></h2>
+          <p className="mt-1 text-sm text-[#7a6a52]">建比赛、报名二维码与名单、切换场次、统一开始 / 结束、导出成绩</p></Card></Link>
+        <Link to="/contest/admin" className="group"><Card className="h-full bg-[#2B1A08]/95 text-[#F6E7C1] transition group-hover:-translate-y-0.5 group-hover:shadow-md">
+          <Monitor className="h-8 w-8 text-[#E8CC8A]" /><h2 className="mt-2 text-xl font-black text-[#FBF5E6]">大屏排名 <span className="align-middle text-xs font-bold text-[#D9C69E]">🔒 需口令</span></h2>
+          <p className="mt-1 text-sm text-[#D9C69E]">在后台打开「大屏」投到 LED 主控屏,实时显示本场排名</p></Card></Link>
       </div>
       <h2 className="mb-3 mt-8 text-base font-black text-[#7a5520]">全流程</h2>
       <div className="grid gap-3 sm:grid-cols-4">
