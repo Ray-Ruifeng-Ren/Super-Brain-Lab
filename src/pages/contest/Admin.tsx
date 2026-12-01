@@ -8,6 +8,7 @@ import { normalizeItem, PROJECT_LABEL, type HwItem, type HwProject } from "@/lib
 import { HwItemEditor, newItem, Num } from "@/components/HwItemEditor";
 import { qrDataUrl } from "@/lib/paper";
 import { RequireLogin } from "@/components/RequireLogin";
+import { AdminGate } from "@/components/AdminGate";
 import { Shell, Card, Btn, Field, inputCls, Err } from "./ui";
 import { cn } from "@/lib/utils";
 
@@ -323,5 +324,6 @@ function Results({ c }: { c: Contest }) {
 
 export default function ContestAdmin() {
   const { cid } = useParams();
-  return <RequireLogin>{cid ? <Manage cid={cid} /> : <List />}</RequireLogin>;
+  // 2026-12-01 用户「组织者后台和大屏排名增加密码口令,和 admin 一样」:口令门在登录之前
+  return <AdminGate><RequireLogin>{cid ? <Manage cid={cid} /> : <List />}</RequireLogin></AdminGate>;
 }

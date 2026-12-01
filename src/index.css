@@ -437,7 +437,8 @@ html.native body { overscroll-behavior-y: none; }
 @media (prefers-reduced-motion: reduce) { .praise-p { display: none; } }
 
 /* 作答:平板 / 电脑横屏时题目在左、键盘在右(2026-11-03 孟阳「平板这个键盘不全」「听心算键盘也是在侧面」);竖屏、手机仍上下排 */
-@media (orientation: landscape) and (min-width: 820px) {
+/* 2026-12-01 布施录屏「键盘又回到下面,题目很小」:平板竖屏(≥700px 宽)也左题右键盘,不再只看横屏 */
+@media (min-width: 700px) {
   .answer-split { flex-direction: row !important; align-items: center !important; justify-content: center; gap: 2.5rem !important; max-width: 76rem !important; }
   .answer-split > .answer-left { flex: 1 1 0; min-width: 0; }
   .answer-split .glance-box { height: calc(100dvh - 9rem) !important; }
@@ -452,4 +453,6 @@ html.native body { overscroll-behavior-y: none; }
   .answer-compact form > div:first-child { display: none; }
   .answer-compact input { height: 3.2rem !important; }
   .answer-compact form .grid button { height: 2.7rem !important; }
+  /* 平板竖屏且已左右分栏:题列按整屏高排,不压矮 */
+  @media (min-width: 700px) { .answer-compact.answer-split { gap: 2rem !important; } .answer-compact.answer-split .glance-box { height: calc(100dvh - 11rem) !important; } }
 }

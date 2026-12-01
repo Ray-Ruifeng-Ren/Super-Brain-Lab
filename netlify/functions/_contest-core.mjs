@@ -72,7 +72,7 @@ const coefOf = (m, tier) => { const k = Array.isArray(m.coef) && m.coef.length =
 const hideAnswer = (p) => { const { answer, rem, ...x } = p; return rem != null ? { ...x, rem: 0 } : x; }; // rem 留个占位:平板据此显示「商余余数」输入
 
 // ---------- 业务 ----------
-export function makeCore({ get, set, list }) {
+export function makeCore({ get, set, list, hooks = {} }) {
   const meta = async (cid) => { const m = await get(`c/${cid}/meta`); if (!m) throw err(404, "比赛不存在"); return m; };
   const mustOwn = async (cid, user) => { const m = await meta(cid); if (!user) throw err(401, "请先登录"); if (!user.admin && m.owner !== user.id) throw err(403, "只有比赛组织者可以操作"); return m; };
   const tokenOf = async (token) => { const t = token && (await get(`tok/${token}`)); if (!t) throw err(401, "请重新登录"); return t; };
@@ -250,6 +250,26 @@ export function makeCore({ get, set, list }) {
       return { title: m.title, events: m.events, groups };
     },
 
+    // —— 比赛备战(广场里的赛前训练,2026-12-01):用珠象账号的手机号找到报过的比赛;输入考号核对后拿考生令牌 ——
+    async prepContests(_b, user) {
+      if (!user?.phone) throw err(401, "请先用报名时的手机号登录珠象");
+      const cids = (await list(`phone/${user.phone}/`)).map((k) => k.split("/").pop());
+      const out = [];
+      for (const cid of cids) {
+        const m = await get(`c/${cid}/meta`); const r = await get(`c/${cid}/reg/${user.phone}`); if (!m || !r) continue;
+        out.push({ cid, title: m.title, date: m.date || "", groupName: m.groups.find((g) => g.id === r.group)?.name ?? "", events: m.events.filter((e) => r.events.includes(e.id)).map((e) => e.name), at: r.at });
+      }
+      out.sort((p, q) => q.at - p.at);
+      return { contests: out };
+    },
+    async prepLogin(b, user) {
+      if (!user?.phone) throw err(401, "请先用报名时的手机号登录珠象");
+      const r = await get(`c/${b.cid}/reg/${user.phone}`); if (!r) throw err(404, "这个手机号没有报名这场比赛");
+      if (String(b.examNo || "").trim().toUpperCase() !== r.examNo) throw err(403, "考号不对,请核对报名成功页上的考号");
+      const token = randomBytes(18).toString("hex"); await set(`tok/${token}`, { cid: b.cid, phone: user.phone, at: now() });
+      return { token, cid: b.cid };
+    },
+
     // —— 公开:报名 / 大屏 / 状态 ——
     async contestInfo(b) { return { contest: publicMeta(await meta(b.cid)) }; },
     async register(b) {
@@ -279,7 +299,10 @@ export function makeCore({ get, set, list }) {
       const r = { phone, name, group: g.id, events, examNo, school: clean(b.school, 30), idNo: idNo || (old?.idNo ?? ""), age: age ?? old?.age ?? null, thumb: hasPhoto ? b.thumb : (old?.thumb ?? ""), hasPhoto: hasPhoto || !!old?.hasPhoto, pw: sha(phone + ":" + pw), at: old?.at ?? now(), ...(old ? { updatedAt: now() } : {}) };
       if (hasPhoto) await set(`c/${m.id}/photo/${phone}`, b.photo);
       await set(`c/${m.id}/reg/${phone}`, r); await set(`phone/${phone}/${m.id}`, { at: now() });
-      return { examNo, password: pw, name, group: g.name, updated: !!old };
+      // 2026-12-01 用户:报名的手机号 + 密码自动成为珠象训练系统账号(昵称 = 报名姓名),赛前训练放进广场的「比赛备战」
+      let account = null;
+      try { account = (await hooks.onRegistered?.({ phone, name, password: pw, age, isNew: !old })) ?? null; } catch { account = { created: false, error: true }; }
+      return { examNo, password: pw, name, group: g.name, updated: !!old, account };
     },
     async login(b) {
       const phone = String(b.phone || "").replace(/\D/g, ""), pw = String(b.password || "");

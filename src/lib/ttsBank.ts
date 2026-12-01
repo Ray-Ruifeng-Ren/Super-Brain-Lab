@@ -213,7 +213,9 @@ export function unlockAudio() {
       silentEl.play().catch(() => { silentEl = null; }); // 没在手势里 → 下次点击再试
     } catch { silentEl = null; }
   }
-  if (ctx && ctx.state === "suspended") void ctx.resume();
+  // iPad Safari 听算无声(2026-12-01 布施「iPad 显示请听题但没声音」):AudioContext 若不是在用户手势里创建,iOS 会让它一直 suspended / interrupted;
+  // 这里在用户第一次点屏时就把它建好并 resume(任何页面都行,只建一次)。
+  try { const c = audioCtx(); if (c.state !== "running") void c.resume(); } catch { /* noop */ }
 }
 if (typeof window !== "undefined") {
   for (const ev of ["pointerdown", "touchend", "keydown"]) window.addEventListener(ev, unlockAudio, { capture: true, passive: true });
@@ -331,7 +333,7 @@ export function speakTokens(
 ): SpeakHandle {
   const bank = banks.get(bankKey(voice, tier))!;
   const ac = audioCtx();
-  if (ac.state === "suspended") void ac.resume();
+  if (ac.state !== "running") void ac.resume(); // suspended / interrupted(iOS 来电、切后台后)都试着恢复
   const sources: AudioBufferSourceNode[] = [];
   let cancelled = false;
   let paused = false;

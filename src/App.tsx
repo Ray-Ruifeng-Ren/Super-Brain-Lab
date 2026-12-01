@@ -28,6 +28,7 @@ const Feedback = lazy(() => import("./pages/Feedback.tsx")); // 用户反馈 / �
 const SiteHome = lazy(() => import("./pages/site/Home.tsx"));
 const SitePricing = lazy(() => import("./pages/site/Pricing.tsx"));
 const SiteAbout = lazy(() => import("./pages/site/About.tsx"));
+const Prep = lazy(() => import("./pages/Prep.tsx")); // 比赛备战(2026-12-01):赛前训练搬进训练系统,登录珠象 + 输考号
 const ContestHome = lazy(() => import("./pages/contest/Home.tsx"));
 const ContestJoin = lazy(() => import("./pages/contest/Join.tsx"));
 const ContestMe = lazy(() => import("./pages/contest/Me.tsx"));
@@ -73,6 +74,7 @@ const App = () => {
           <Route path="/homework" element={<Homework />} />
           <Route path="/games" element={<RequireLogin><Suspense fallback={null}><Games /></Suspense></RequireLogin>} />
           <Route path="/exam" element={<RequireLogin><Suspense fallback={null}><ExamCenter /></Suspense></RequireLogin>} />
+          <Route path="/prep" element={<Suspense fallback={null}><Prep /></Suspense>} />
           <Route path="/key" element={<Suspense fallback={null}><AnswerKey /></Suspense>} />
           {/* 上架应用商店(2026-11-08):隐私政策 / 用户协议 / 关于 / 注销账号 */}
           <Route path="/privacy" element={<Suspense fallback={null}><PrivacyPage /></Suspense>} />

@@ -1,9 +1,10 @@
 // /contest/join/:cid 扫码报名:姓名 · 身份证号(自动算年龄)· 照片 · 组别 · 项目 · 手机号 → 考号 + 初始密码(2026-11-08 加身份证 / 照片 / 年龄)
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Camera, CheckCircle2, Loader2 } from "lucide-react";
+import { Camera, CheckCircle2, Loader2, Dumbbell } from "lucide-react";
 import { ageFromId, api, cfgOf, cfgText, cfgBrief, idValid, setToken, shrinkPhoto, type Contest } from "@/lib/contest";
 import { Shell, Card, Btn, Field, inputCls, Err } from "./ui";
+import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 
 export default function ContestJoin() {
@@ -18,7 +19,8 @@ export default function ContestJoin() {
   const lite = !!c?.lite; // 线上活动:免身份证与照片(2026-11-29)
   const idOk = lite ? true : idValid(idNo), age = idValid(idNo) ? ageFromId(idNo) : null;
   const [busy, setBusy] = useState(false), [err, setErr] = useState("");
-  const [done, setDone] = useState<{ examNo: string; password: string; name: string; group: string; updated?: boolean } | null>(null);
+  type Account = { created: boolean; exists?: boolean; email?: string; error?: boolean } | null;
+  const [done, setDone] = useState<{ examNo: string; password: string; name: string; group: string; updated?: boolean; account?: Account; signedIn?: boolean } | null>(null);
   useEffect(() => { api<{ contest: Contest }>("contestInfo", { cid }).then((r) => { setC(r.contest); setGroup(r.contest.groups[0]?.id ?? ""); }).catch((e) => setLoadErr(e.message)); }, [cid]);
   const closed = !!c?.regDeadline && Date.now() > new Date(c.regDeadline).getTime();
 
@@ -26,7 +28,7 @@ export default function ContestJoin() {
     setErr(""); setBusy(true);
     try {
       const body = { cid, name, phone, school, group, events, idNo, photo: photo?.photo, thumb: photo?.thumb };
-      let r: { examNo: string; password: string; name: string; group: string; updated?: boolean };
+      let r: { examNo: string; password: string; name: string; group: string; updated?: boolean; account?: Account };
       try { r = await api("register", body); }
       catch (e) {
         // 同一手机号再报:弹窗确认后覆盖(2026-12-01 用户「以最新提交的为准」)
@@ -36,6 +38,10 @@ export default function ContestJoin() {
       }
       setDone(r);
       const l = await api<{ token: string }>("login", { cid, phone, password: r.password }); setToken(l.token);
+      // 报名即开珠象账号(2026-12-01):手机号 + 报名密码 = 珠象账号,这里顺手登录珠象,点「去赛前训练」直接进「比赛备战」
+      if (r.account?.created && r.account.email) {
+        try { const { error } = await supabase.auth.signInWithPassword({ email: r.account.email, password: r.password }); if (!error) setDone({ ...r, signedIn: true }); } catch { /* 登不上就让用户自己登 */ }
+      }
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
 
@@ -50,13 +56,24 @@ export default function ContestJoin() {
           <div className="rounded-xl bg-[#f6e7c1] p-3"><p className="text-xs text-[#7a5520]">考号</p><p className="font-mono text-3xl font-black">{done.examNo}</p></div>
           <div className="rounded-xl bg-[#f6e7c1] p-3"><p className="text-xs text-[#7a5520]">初始密码</p><p className="font-mono text-3xl font-black">{done.password}</p></div>
         </div>
-        <p className="mt-4 text-sm text-[#5c4a30]">账号就是手机号 <b>{phone}</b>。请截图保存考号和密码,比赛当天在平板上登录。{done.updated && <b className="block text-[#9e2a2b]">报名信息已按本次提交更新,密码是新的,旧密码作废。</b>}</p>
-        <Link to="/contest/me"><Btn className="mt-5">去赛前训练</Btn></Link>
+        <p className="mt-4 text-sm text-[#5c4a30]">账号就是手机号 <b>{phone}</b>。请截图保存考号和密码,比赛当天在「正式赛场」登录。{done.updated && <b className="block text-[#9e2a2b]">报名信息已按本次提交更新,密码是新的,旧密码作废。</b>}</p>
+        <div className="mx-auto mt-3 max-w-md rounded-xl bg-[#faf3e3] px-4 py-3 text-left text-sm text-[#5c4a30]">
+          {done.account?.created
+            ? <>这个手机号 + 密码<b>同时就是你的珠象账号</b>(昵称 {done.name}){done.signedIn ? ",已自动登录" : ""}。赛前训练在珠象首页的「比赛备战」这本书里,输入考号 <b className="font-mono">{done.examNo}</b> 即可。</>
+            : done.account?.exists
+            ? <>这个手机号之前已注册过珠象,<b>珠象的密码不变</b>(用你原来的密码登录珠象);上面的密码只用于比赛当天进赛场。赛前训练在珠象首页的「比赛备战」里,输入考号 <b className="font-mono">{done.examNo}</b>。</>
+            : <>赛前训练在珠象首页的「比赛备战」里:用这个手机号登录珠象后输入考号 <b className="font-mono">{done.examNo}</b>。</>}
+        </div>
+        <div className="mt-5 flex flex-wrap justify-center gap-3">
+          <Link to={`/prep?cid=${cid}&examNo=${done.examNo}`}><Btn className="flex items-center gap-1.5"><Dumbbell className="h-4 w-4" />去赛前训练</Btn></Link>
+          <Link to="/contest/me"><Btn tone="dark">比赛当天进赛场</Btn></Link>
+        </div>
       </Card>
     </Shell>
   );
   return (
     <Shell title="比赛报名" sub={c.title}>
+      <p className="mb-3 text-right text-xs text-[#7a6a52]">已报过名?<Link to={`/prep?cid=${cid}`} className="ml-1 font-bold text-[#7a5520] underline">去赛前训练</Link><span className="mx-1">·</span><Link to="/contest/me" className="font-bold text-[#7a5520] underline">正式赛场</Link></p>
       <Card>
         {(c.date || c.venue) && <p className="mb-4 text-sm text-[#7a6a52]">{[c.date, c.venue].filter(Boolean).join(" · ")}{c.regDeadline && ` · 报名截止 ${new Date(c.regDeadline).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}`}</p>}
         {closed ? <Err msg="报名已截止" /> : (

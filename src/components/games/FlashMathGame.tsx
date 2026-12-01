@@ -27,7 +27,7 @@ import { parseSpokenNumber } from "@/lib/parseSpokenNumber";
 import { Mic, MicOff, Play, RotateCcw, Settings2, Check, X, Minus, AlertTriangle, Loader2 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { logAttempt, fetchWrongAttempts, fetchCoachSeq } from "@/lib/practiceLog";
-import { loadBank, bankReady, speakTokens, numberTokens, termBankTokens, listenSpeedFactor, tierFor, getBankVariant, setBankVariant, voicePlaybackRate, type BankVariant, type BankVoice } from "@/lib/ttsBank";
+import { loadBank, bankReady, speakTokens, numberTokens, termBankTokens, listenSpeedFactor, tierFor, getBankVariant, setBankVariant, voicePlaybackRate, unlockAudio, type BankVariant, type BankVoice } from "@/lib/ttsBank";
 import { Row, Seg, Num, Pair } from "@/components/HwItemEditor";
 import Soroban from "@/components/games/Soroban";
 import { useTx } from "@/lib/tx";
@@ -618,6 +618,7 @@ export function FlashMathGame({
     return { ...c, mode, op: mode === "flash" ? "addsub" : c.op };
   });
   const [phase, setPhase] = useState<Phase>("config");
+  const [listenRetry, setListenRetry] = useState(0); // 听算「听不到声音?」:在手势里解锁音频后重放这题(2026-12-01 iPad Safari 无声)
   const [countdown, setCountdown] = useState(3);
   const [answerLeft, setAnswerLeft] = useState(0); // 看算限时:题目呈现阶段的倒计时秒
   const submitBusyRef = useRef(false); // 提交防重入锁(长按 Enter/连点提交)
@@ -1263,7 +1264,7 @@ export function FlashMathGame({
     if (phase !== "ready" && phase !== "prep" && phase !== "playing") return;
     warmTTS(buildListenText(problem, cfg), cfg.listenLang, cfg.listenVoice, paceFor(cfg.listenSpeed)).catch(() => { /* 播放时会回退 */ });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase, problem, cfg.mode, cfg.listenSec, cfg.listenSpeed, cfg.announcePlus, cfg.announceUnit, cfg.listenLang, cfg.listenVoice]);
+  }, [phase, problem, cfg.mode, cfg.listenSec, cfg.listenSpeed, cfg.announcePlus, cfg.announceUnit, cfg.listenLang, cfg.listenVoice, listenRetry]);
 
   // 听算·播放:优先用(通常已预取好的)云端 MP3;失败自动回退浏览器逐笔语音。
   useEffect(() => {
@@ -1841,6 +1842,7 @@ export function FlashMathGame({
             <div className="h-1 w-64 overflow-hidden rounded bg-white/15">
               <div className="h-full animate-pulse bg-amber-400" style={{ width: "100%" }} />
             </div>
+            <button type="button" onClick={() => { unlockAudio(); setListenRetry((x) => x + 1); }} className="rounded-full border border-white/25 px-4 py-1.5 text-sm text-white/70 hover:bg-white/10">{T("听不到声音?点这里重听", "No sound? Tap to replay")}</button>
           </div>
         )}
 

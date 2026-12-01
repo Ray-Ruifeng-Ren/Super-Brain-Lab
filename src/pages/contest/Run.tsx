@@ -2,6 +2,7 @@
 // 付海东 / 用户 11-08:「按规定时间算题量,考生可以自己选快还是慢」「速度分三个档次」「管理员设各档每笔间隔」——
 // 闪算 / 听算 / 马拉松 / 障碍算有速度档;换档从下一笔(听算、马拉松从下一题)生效。
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { fmtClock, runItem, tiersOf, tierText, DEFAULT_TIER, TIER_NAMES, type Cfg, type Problem } from "@/lib/contest";
 import type { HwResult } from "@/lib/homework";
 import { HomeworkRunner } from "@/components/HomeworkRunner";
@@ -29,6 +30,8 @@ export function ContestRun({ cfg, problems, title, leftMs, onAnswer, startIdx = 
   return (
     <>
       <HomeworkRunner key={runKey} item={item} problems={problems} title={title} onExit={noop} contest={contest} />
+      {/* 计时 / 速度档 / 结束练习挂到 body:赛前训练页外层 Shell / Card 有 transform 动画,fixed 元素会被困在卡片里看不见(2026-12-01 布施录屏) */}
+      {createPortal(<>
       <div className="pointer-events-none fixed left-1/2 top-12 z-[60] -translate-x-1/2 rounded-full bg-[#9e2a2b] px-5 py-1 font-mono text-2xl font-black tabular-nums text-white shadow-lg">{fmtClock(leftMs)}</div>
       {tiers && (
         <div className="fixed right-3 top-24 z-[60] flex flex-col items-end gap-1">
@@ -41,6 +44,7 @@ export function ContestRun({ cfg, problems, title, leftMs, onAnswer, startIdx = 
         </div>
       )}
       {onQuit && <button onClick={onQuit} className="fixed left-3 top-12 z-[60] rounded-full border border-white/30 bg-black/40 px-3 py-1 text-xs text-white/80">结束练习</button>}
+      </>, document.body)}
     </>
   );
 }

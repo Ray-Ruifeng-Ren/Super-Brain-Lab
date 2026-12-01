@@ -20,16 +20,37 @@ function getCore() {
     get: (k) => s.get(k, { type: "json" }).catch(() => null),
     set: (k, v) => s.setJSON(k, v),
     list: async (prefix) => (await s.list({ prefix })).blobs.map((b) => b.key),
+    hooks: { onRegistered },
   });
   return core;
+}
+// 报名即开珠象账号(2026-12-01):账号 = 86<手机号>@phone.superbrainlab.org(与手机号注册同一规则),密码 = 报名初始密码,昵称 = 报名姓名。
+// 已有账号(之前注册过珠象)不动密码,只返回 created:false,前端提示用原密码登录。
+async function onRegistered({ phone, name, password, age, isNew }) {
+  const service = process.env.SUPABASE_SERVICE_ROLE || SECRETS.SUPABASE_SERVICE_ROLE;
+  if (!service) return null;
+  const email = `86${phone}@phone.superbrainlab.org`;
+  const h = { apikey: service, Authorization: `Bearer ${service}`, "content-type": "application/json" };
+  const meta = { nickname: name, name, phone: `+86${phone}`, contest: true, ...(age ? { birthYear: new Date().getFullYear() - age } : {}) };
+  const r = await fetch(`${SUPABASE_URL}/auth/v1/admin/users`, { method: "POST", headers: h, body: JSON.stringify({ email, password, email_confirm: true, user_metadata: meta }) });
+  if (r.ok) return { created: true, email };
+  const t = await r.text().catch(() => "");
+  if (r.status === 422 || /already|exists|registered/i.test(t)) {
+    // 已有账号:首次报名不动;覆盖报名(isNew=false)也不动 —— 密码以用户自己的为准
+    return { created: false, email, exists: true };
+  }
+  return { created: false, email, error: true };
 }
 async function userOf(authToken) {
   if (!authToken) return null;
   const me = await fetch(`${SUPABASE_URL}/auth/v1/user`, { headers: { apikey: ANON, Authorization: `Bearer ${authToken}` } }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   if (!me?.id) return null;
+  // 手机号账号(<区号><号码>@phone.superbrainlab.org):解析出 11 位国内手机号,给「比赛备战」按手机号找报名记录
+  const em = String(me.email || "").toLowerCase(); const mm = em.match(/^(\d{7,18})@phone\.superbrainlab\.org$/);
+  const digits = mm ? mm[1] : ""; const phone = digits.length === 13 && digits.startsWith("86") ? digits.slice(2) : digits.length === 11 ? digits : "";
   const service = process.env.SUPABASE_SERVICE_ROLE || SECRETS.SUPABASE_SERVICE_ROLE;
   const roles = service ? await fetch(`${SUPABASE_URL}/rest/v1/user_roles?select=role&user_id=eq.${me.id}&role=eq.admin&limit=1`, { headers: { apikey: service, Authorization: `Bearer ${service}` } }).then((r) => r.json()).catch(() => []) : [];
-  return { id: me.id, admin: Array.isArray(roles) && roles.length > 0 };
+  return { id: me.id, admin: Array.isArray(roles) && roles.length > 0, phone };
 }
 const inner = async (event) => {
   if (event.httpMethod !== "POST") return json(405, { error: "Method Not Allowed" });

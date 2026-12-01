@@ -36,6 +36,7 @@ export async function authToken(): Promise<string | null> {
 export async function api<T = Record<string, unknown>>(action: string, body: Record<string, unknown> = {}, asOrganizer = false): Promise<T> {
   const payload: Record<string, unknown> = { action, ...body };
   if (asOrganizer) payload.authToken = await authToken();
+  if (DEV_ADMIN) { try { const p = localStorage.getItem("contest:devPhone"); if (p) payload.devPhone = p; } catch { /* noop */ } } // 本地测「比赛备战」:当作这个手机号的账号
   const r = await fetch(siteUrl("/.netlify/functions/contest"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
   const j = await r.json().catch(() => ({ error: "网络出错" }));
   if (!r.ok) throw new Error(j.error || "出错了");

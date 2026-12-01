@@ -1,3 +1,4 @@
+// BigInt 不用字面量(10n → BigInt(10)):主包编译目标 safari12(2026-12-01 旧 iPad 白屏),esbuild 不能降级 BigInt 字面量;运行时仍需 iOS 14+,只影响出题系统
 import { spreadLens } from "@/lib/spreadLens";
 import { generateCoachProblem } from "@/lib/fingering";
 // 出题系统(2026-10-25):按鉴定/比赛标准出题的生成器。
@@ -209,7 +210,7 @@ export type Combo = [number, number, number];
 
 /** 带 k 位小数的展示:整数 v、小数位 k(k = len 时形如 0.xxxx) */
 const decText = (v: number, k: number) => fmtUnits(v, k);
-const pow10 = (k: number) => 10n ** BigInt(k);
+const pow10 = (k: number) => BigInt(10) ** BigInt(k);
 
 /** 小数题因数的小数位数(2026-10-27 付海东「乘除法小数点还得规范」,对照官方样题 114 道小数乘法题):
  *  ① 两个因数都带小数(样题从没有 432×0.129 这种整数乘小数);② 小数位只有 1、2、4、5 位或纯小数(0.84、0.8294),
@@ -235,10 +236,10 @@ export function genMul(a: number, b: number, places: number, round?: "down" | "u
     if (K <= places) continue;
     const P = BigInt(A) * BigInt(B);
     const shift = K - places;
-    if (P % pow10(shift) === 0n) continue; // 保留位以后全是 0(如 1.25×0.4=0.500):其实不用舍入,不算四舍/五入题
-    const q = P / pow10(shift), next = Number((P / pow10(shift - 1)) % 10n);
+    if (P % pow10(shift) === BigInt(0)) continue; // 保留位以后全是 0(如 1.25×0.4=0.500):其实不用舍入,不算四舍/五入题
+    const q = P / pow10(shift), next = Number((P / pow10(shift - 1)) % BigInt(10));
     if ((next >= 5) !== (round === "up")) continue;
-    const rounded = q + (next >= 5 ? 1n : 0n);
+    const rounded = q + (next >= 5 ? BigInt(1) : BigInt(0));
     if (rounded < pow10(Math.max(0, places - 1))) continue;
     const ta = decText(A, ka), tb = decText(B, kb);
     if (/\.\d*0$/.test(ta) || /\.\d*0$/.test(tb)) continue; // 小数末尾是 0(21.0)官方卷不这么写,重抽
@@ -272,7 +273,7 @@ export function genDiv(d: number, q: number, places: number, round?: "down" | "u
     const lo = up ? Math.ceil(D / 2) : 1, hi = up ? D - 1 : Math.ceil(D / 2) - 1;
     if (hi < lo) continue;
     const R = rnd(lo, hi);
-    const Q = BigInt(A) - (up ? 1n : 0n);
+    const Q = BigInt(A) - (up ? BigInt(1) : BigInt(0));
     const N = BigInt(D) * Q + BigInt(R);
     // 除数最多两位小数(样题:2.14、0.24、6.72,没有 0.123 这种);自定义出题不限,除数也可以是 0.356 这种纯小数
     const kv = FREE_DEC ? rnd(1, d) : rnd(0, Math.min(d, 2));
@@ -289,17 +290,17 @@ export function genDiv(d: number, q: number, places: number, round?: "down" | "u
  *  五入题 X ∈ [(A−½)·D, A·D),四舍题 X ∈ (A·D, (A+½)·D)(都除以 10^e;不取整除的 A·D)。从小数位最少的精度找,随机挑一个、
  *  有效数字 2 ~ maxSig 位,题面不带末尾 0、不出 0.0x;找不到返回 null */
 function shortDividend(A: bigint, D: bigint, e: number, up: boolean, maxSig: number): string | null {
-  const lo = (2n * A - 1n) * D, mid = 2n * A * D, hi = (2n * A + 1n) * D; // 都是 X·2·10^e
-  const T = 2n * 10n ** BigInt(e);
-  const ceilDiv = (x: bigint, y: bigint) => (x + y - 1n) / y;
+  const lo = (BigInt(2) * A - BigInt(1)) * D, mid = BigInt(2) * A * D, hi = (BigInt(2) * A + BigInt(1)) * D; // 都是 X·2·10^e
+  const T = BigInt(2) * BigInt(10) ** BigInt(e);
+  const ceilDiv = (x: bigint, y: bigint) => (x + y - BigInt(1)) / y;
   for (let pa = 0; pa <= e + 1; pa++) {
-    const P = 10n ** BigInt(pa);
+    const P = BigInt(10) ** BigInt(pa);
     // m / 10^pa 落在区间里:m·T ∈ [lo·P, mid·P)(五入)或 (mid·P, hi·P)(四舍)
-    const mLo = up ? ceilDiv(lo * P, T) : (mid * P) / T + 1n;
-    const mHi = up ? ceilDiv(mid * P, T) - 1n : ceilDiv(hi * P, T) - 1n;
+    const mLo = up ? ceilDiv(lo * P, T) : (mid * P) / T + BigInt(1);
+    const mHi = up ? ceilDiv(mid * P, T) - BigInt(1) : ceilDiv(hi * P, T) - BigInt(1);
     if (mHi < mLo) continue;
     const cands: bigint[] = [];
-    for (let m = mLo; m <= mHi && cands.length < 50; m++) if (pa === 0 || m % 10n !== 0n) cands.push(m);
+    for (let m = mLo; m <= mHi && cands.length < 50; m++) if (pa === 0 || m % BigInt(10) !== BigInt(0)) cands.push(m);
     if (!cands.length) continue;
     const m = cands[Math.floor(Math.random() * cands.length)];
     const sig = m.toString().length;

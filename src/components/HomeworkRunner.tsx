@@ -8,7 +8,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { createPortal } from "react-dom";
 import Soroban, { ROD_W } from "@/components/games/Soroban";
 import InteractiveSoroban from "@/components/games/InteractiveSoroban";
-import { loadBank, bankReady, speakTokens, numberTokens, termBankTokens, listenSpeedFactor, tierFor, type SpeakHandle, voicePlaybackRate } from "@/lib/ttsBank";
+import { loadBank, bankReady, speakTokens, numberTokens, termBankTokens, listenSpeedFactor, tierFor, type SpeakHandle, voicePlaybackRate, unlockAudio } from "@/lib/ttsBank";
 import { numberToCN } from "@/lib/abacus";
 import { genProblem, itemLabel, problemExpr, answerText, parseRemAnswer, REM_SEP, type HwItem, type HwProblem, type HwResult, scrollSecFor, obstacleSpeedMs } from "@/lib/homework";
 import { Slider } from "@/components/ui/slider";
@@ -482,6 +482,8 @@ export function HomeworkRunner({ item, problems: initial, title, teach = false, 
             <p className="text-2xl font-semibold text-white/90">{bankState === "loading" ? tx("准备中…") : tx("请听题,用心算～")}</p>
             <div className="font-mono-tabular text-sm text-white/50">{spoken} / {p.op ? 2 : p.terms.length}</div>
             {bankState === "fallback" && <p className="text-xs text-white/40">{tx("词块语音库暂不可用,已用浏览器语音兜底")}</p>}
+            {/* iPad Safari 偶发无声(2026-12-01):点一下在手势里解锁音频并从头重听这题 */}
+            {!paused && <button type="button" onClick={() => { unlockAudio(); replay(); }} className="rounded-full border border-white/25 px-4 py-1.5 text-sm text-white/70 hover:bg-white/10">{tx("听不到声音?点这里重听")}</button>}
           </div>
         )}
 

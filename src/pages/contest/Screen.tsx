@@ -9,12 +9,18 @@ import { api, fmtClock, normCfg, runItem, serverNow, STATUS_NAME, syncClock, TIE
 import { scrollSecFor, type HwProblem, type HwProject } from "@/lib/homework";
 import { BeadBoard, GlanceView, SeeNumber } from "@/components/HomeworkRunner";
 import { cn } from "@/lib/utils";
+import { AdminGate } from "@/components/AdminGate";
 
 type ScreenData = { title: string; state: State; ranking?: Ranking; focus?: string; target?: string | null };
 type LiveData = { now: number; state: State; cfg?: unknown; project?: HwProject; student?: { examNo: string; name: string; school: string; answered: number; correct: number }; live?: LiveRec | null; problem?: HwProblem | null };
 const grp = (s: string) => s.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 
 export default function ContestScreen() {
+  // 2026-12-01:大屏也加口令(与后台同一个);从后台点开是新标签页,第一次要再输一次
+  return <AdminGate title="大屏口令"><ScreenInner /></AdminGate>;
+}
+
+function ScreenInner() {
   const { cid = "" } = useParams();
   const view = new URLSearchParams(location.search).get("view") ?? "rank";
   const [d, setD] = useState<ScreenData | null>(null);

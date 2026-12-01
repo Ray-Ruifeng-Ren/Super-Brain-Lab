@@ -30,7 +30,7 @@ export const ZH_EN: Record<string, string> = {
   开始挑战: "Start", 综合训练: "Training", "AI 陪练": "AI Coach", 只练错题: "Mistakes only", 训练配置: "Settings", 排行榜: "Ranks",
   "珠 → 数:看珠码报数字 · 数 → 珠:看数字拨珠码": "Beads→Number: read the beads · Number→Beads: set the beads",
   // 作答器
-  退出: "Exit", 提交: "Submit", 清空: "Clear", 再听一遍: "Replay", 显示答案: "Show answer", "学生心算中…": "Students computing…", "算盘上是几?": "What number is this?",
+  退出: "Exit", 提交: "Submit", 清空: "Clear", 再听一遍: "Replay", "听不到声音?点这里重听": "No sound? Tap to replay", 显示答案: "Show answer", "学生心算中…": "Students computing…", "算盘上是几?": "What number is this?",
   凭记忆填答案: "Answer from memory", "算出结果,填答案": "Compute and answer", 在算盘上拨出这个数: "Set this number on the beads", "当前拨出:": "Current: ", 确定: "OK",
   答对了: "Correct!", 答错了: "Not quite", 准备: "Ready", 开始: "Go", "请听题,用心算～": "Listen and compute", "准备中…": "Loading…",
   "看清算盘,记住数": "Memorize the beads", 已暂停: "Paused", 点击屏幕继续: "Tap to resume", 上一题: "Prev", 下一题: "Next", 时间到: "Time's up", "点屏幕或右侧「显示答案」揭晓": "Tap the screen or use “Show answer” on the right", "右侧「显示答案」或回车揭晓": "Use “Show answer” on the right or press Enter", 重播: "Replay", 暂停: "Pause", 继续: "Resume",

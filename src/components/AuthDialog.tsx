@@ -49,7 +49,11 @@ export function AuthDialog({ open, onOpenChange }: { open: boolean; onOpenChange
     const id = raw.trim();
     if (id.includes("@")) return emailSchema.safeParse(id).success ? [id] : [];
     const intl = intlPhoneToEmail(id); // +44 7911… / 0044…
-    if (intl) return [intl];
+    if (intl) {
+      // 2026-12-01 教练把 +86 18434670677 填成「+18434670677」(+1 吃掉了首位 1)→ 也试一下 +86 1xxxxxxxxxx
+      const m = id.replace(/[\s\-().]/g, "").match(/^\+1([3-9]\d{9})$/);
+      return m ? [intl, phoneToEmail("86", "1" + m[1])] : [intl];
+    }
     const out = bareLoginCandidates(id);
     if (isLoginName(id)) out.push(loginToEmail(id)); // 教练建的学生账号:登录名
     return out;

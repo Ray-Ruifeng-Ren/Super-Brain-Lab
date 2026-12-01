@@ -13,6 +13,8 @@ export const PROJECT_TILES = [
   { id: "obstacle", emoji: "🌪️", zh: "障碍算", en: "Obstacle", hero: "定海神针", heroEn: "Unshakable", href: "/play/abacus?project=obstacle", leather: "#2F4A3B", blurb: "干扰中盯住有效的数", blurbEn: "Track the live number amid distractors" },
 ] as const;
 
+// 比赛备战(2026-12-01 用户「增加一本书是比赛备战,需要输入考号」):报名的比赛按原参数模拟训练
+const PREP_BOOK = { id: "prep", emoji: "🏆", zh: "比赛备战", en: "Contest Prep", hero: "沙场点兵", heroEn: "Battle Ready", href: "/prep", leather: "#5A1F1F", blurb: "输入考号,按比赛参数模拟", blurbEn: "Enter your exam no., rehearse the real event" };
 const GAMES_BOOK = { id: "games", emoji: "🎮", zh: "脑力游戏", en: "Brain Games", hero: "七十二变", heroEn: "72 Transformations", href: "/games", leather: "#2B2B2B", blurb: "舒尔特 · 反应 · N-Back…", blurbEn: "Schulte · Reaction · N-Back…" };
 
 // 神话人物金线徽记(2026-10-13 用户:每个 logo 用神话人物):闪电侠 / 顺风耳 / 千里眼 / 算盘侠 / 七十二变(游戏)
@@ -68,7 +70,14 @@ export function Emblem({ id, emoji }: { id: string; emoji?: string }) {
         <path d="M40 24v7M40 53v7M22 42h7M51 42h7" {...common} strokeWidth={2.4} />
         {[[18, 22], [60, 20], [24, 60], [58, 62], [14, 40], [66, 44], [30, 16], [52, 66]].map(([x, y]) => <circle key={`${x}${y}`} cx={x} cy={y} r="2" fill={g} opacity={0.55} />)}
       </>)}
-      {!["flash", "listen", "glance", "bead", "games", "scroll", "obstacle", "teach"].includes(id) && <text x="40" y="49" textAnchor="middle" fontSize="28">{emoji ?? "✦"}</text>}
+      {id === "prep" && (<>
+        {/* 沙场点兵 · 比赛备战:奖杯 */}
+        <path d="M28 22h24v10a12 12 0 0 1-24 0z" {...common} strokeWidth={2.4} />
+        <path d="M28 26h-7a7 7 0 0 0 7 9M52 26h7a7 7 0 0 1-7 9" {...common} strokeWidth={2} />
+        <path d="M40 44v8M31 56h18M34 52h12" {...common} strokeWidth={2.4} />
+        <circle cx="40" cy="30" r="2.2" fill={g} />
+      </>)}
+      {!["flash", "listen", "glance", "bead", "games", "scroll", "obstacle", "teach", "prep"].includes(id) && <text x="40" y="49" textAnchor="middle" fontSize="28">{emoji ?? "✦"}</text>}
       {id === "games" && (<>
         <path d="M24 30h32a10 10 0 0 1 10 10v2a9 9 0 0 1-16 5l-2-3H32l-2 3a9 9 0 0 1-16-5v-2a10 10 0 0 1 10-10z" {...common} />
         <path d="M28 36v8M24 40h8" {...common} /><circle cx="52" cy="38" r="1.8" fill={g} /><circle cx="57" cy="42" r="1.8" fill={g} />
@@ -111,7 +120,7 @@ export function Book({ b }: { b: { id: string; emoji: string; zh: string; en: st
 
 export function ProjectTiles() {
   // 2026-11-02 用户「一行4个一行三个」:七本书排成 4 + 3 两行居中(窄屏每行内部仍可换行)
-  const all = [...PROJECT_TILES, GAMES_BOOK];
+  const all = [...PROJECT_TILES, GAMES_BOOK, PREP_BOOK]; // 8 本:4 + 4
   const rows = [all.slice(0, 4), all.slice(4)];
   return (
     <div className="flex flex-col items-center gap-3 sm:gap-6 md:gap-8">
