@@ -38,7 +38,7 @@ export async function api<T = Record<string, unknown>>(action: string, body: Rec
   const payload: Record<string, unknown> = { action, ...body };
   if (asOrganizer) payload.authToken = await authToken();
   if (asOrganizer && gateOpen()) payload.gate = ADMIN_PW; // 共享组织者后台:口令门输对后,所有比赛都可见可管
-  if (DEV_ADMIN) { try { const p = localStorage.getItem("contest:devPhone"); if (p) payload.devPhone = p; } catch { /* noop */ } } // 本地测「比赛备战」:当作这个手机号的账号
+  if (DEV_ADMIN) { try { const p = localStorage.getItem("contest:devPhone"); if (p) payload.devPhone = p; } catch { /* noop */ } } // 本地测「模拟备赛」:当作这个手机号的账号
   const r = await fetch(siteUrl("/.netlify/functions/contest"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
   const j = await r.json().catch(() => ({ error: "网络出错" }));
   if (!r.ok) throw new Error(j.error || "出错了");

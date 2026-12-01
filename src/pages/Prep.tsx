@@ -1,4 +1,4 @@
-// /prep 比赛备战(2026-12-01 用户「输入自己的考号就可以直接模拟练习,不用手机号校验」):
+// /prep 模拟备赛(2026-12-01 用户「输入自己的考号就可以直接模拟练习,不用手机号校验」):
 // 不登录:输入考号 → 找到报名的比赛 / 组别 / 项目 → 按比赛参数模拟训练(本机出题判分,不碰比赛成绩)。
 // 报名成功页 / 赛场页带 ?examNo=(可带 cid)直接进。正式比赛仍走 /contest/me(手机号 + 密码)。
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -33,7 +33,7 @@ export default function Prep() {
   if (pick) {
     const { contest: c, reg } = pick;
     return (
-      <Shell title="比赛备战" sub={c.title} right={<button onClick={() => { setPick(null); setMatches(null); }} className="flex items-center gap-1 text-sm text-[#7a5520]"><ArrowLeft className="h-4 w-4" />换考号</button>}>
+      <Shell title="模拟备赛" sub={c.title} right={<button onClick={() => { setPick(null); setMatches(null); }} className="flex items-center gap-1 text-sm text-[#7a5520]"><ArrowLeft className="h-4 w-4" />换考号</button>}>
         <Card className="mb-4 flex flex-wrap items-center gap-4">
           <div><p className="text-xs text-[#7a6a52]">考号</p><p className="font-mono text-3xl font-black">{reg.examNo}</p></div>
           <div><p className="text-xs text-[#7a6a52]">选手</p><p className="text-xl font-black">{reg.name} · {pick.groupName}</p></div>
@@ -44,14 +44,14 @@ export default function Prep() {
     );
   }
   return (
-    <Shell title="比赛备战" sub="输入考号,按报名的组别和项目模拟比赛,不用登录">
+    <Shell title="模拟备赛" sub="输入考号,按报名的组别和项目模拟比赛,不用登录">
       <Card className="mx-auto max-w-md space-y-4">
         <Field label="考号(报名成功页上的考号,如 A1425)">
           <input className={cn(inputCls, "font-mono text-2xl uppercase tracking-widest")} value={examNo} autoCapitalize="characters" autoFocus
             onChange={(e) => setExamNo(e.target.value.toUpperCase().replace(/\s/g, ""))} onKeyDown={(e) => e.key === "Enter" && go()} placeholder="A1425" />
         </Field>
         <Err msg={err} />
-        <Btn onClick={() => go()} disabled={busy || !examNo} className="flex w-full items-center justify-center gap-2 py-3 text-base"><KeyRound className="h-5 w-5" />{busy ? "查找中…" : "开始备战"}</Btn>
+        <Btn onClick={() => go()} disabled={busy || !examNo} className="flex w-full items-center justify-center gap-2 py-3 text-base"><KeyRound className="h-5 w-5" />{busy ? "查找中…" : "开始模拟"}</Btn>
         {matches && matches.length > 1 && (
           <div className="space-y-2">
             <p className="text-sm font-bold text-[#7a5520]">这个考号在多场比赛里都有,选一场:</p>

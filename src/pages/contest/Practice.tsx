@@ -1,6 +1,6 @@
 // 赛前训练 = 完全模拟比赛(2026-11-08 付海东「练习的内容完全模拟比赛:每个项目都是五分钟,题目难度完全一致,不是就给 10 题」):
 // 按本组别本项目的比赛设置出题(各难度段 + 补足)、限时同比赛、3 秒倒数后开始、作答器同赛场(不显示对错、可选慢 / 中 / 快),到点出做题数 · 正确数。
-// 2026-12-01 起从 /contest/me 搬到训练系统的「比赛备战」(/prep),赛场页只管正式比赛。
+// 2026-12-01 起从 /contest/me 搬到训练系统的「模拟备赛」(/prep),赛场页只管正式比赛。
 import { useCallback, useEffect, useState } from "react";
 import { Lock, Play } from "lucide-react";
 import { cfgOf, cfgText, contestProblems, tiersOf, type Contest, type Ev, type Reg } from "@/lib/contest";

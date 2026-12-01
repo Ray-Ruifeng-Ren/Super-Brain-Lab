@@ -28,7 +28,7 @@ const Feedback = lazy(() => import("./pages/Feedback.tsx")); // 用户反馈 / �
 const SiteHome = lazy(() => import("./pages/site/Home.tsx"));
 const SitePricing = lazy(() => import("./pages/site/Pricing.tsx"));
 const SiteAbout = lazy(() => import("./pages/site/About.tsx"));
-const Prep = lazy(() => import("./pages/Prep.tsx")); // 比赛备战(2026-12-01):赛前训练搬进训练系统,登录珠象 + 输考号
+const Prep = lazy(() => import("./pages/Prep.tsx")); // 模拟备赛(2026-12-01):赛前训练搬进训练系统,登录珠象 + 输考号
 const ContestHome = lazy(() => import("./pages/contest/Home.tsx"));
 const ContestJoin = lazy(() => import("./pages/contest/Join.tsx"));
 const ContestMe = lazy(() => import("./pages/contest/Me.tsx"));
