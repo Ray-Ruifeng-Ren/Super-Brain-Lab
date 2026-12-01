@@ -20,12 +20,18 @@ function getCore() {
     get: (k) => s.get(k, { type: "json" }).catch(() => null),
     set: (k, v) => s.setJSON(k, v),
     list: async (prefix) => (await s.list({ prefix })).blobs.map((b) => b.key),
-    hooks: { onRegistered },
+    hooks: { onRegistered, verifyAccount },
   });
   return core;
 }
 // 报名即开珠象账号(2026-12-01):账号 = 86<手机号>@phone.superbrainlab.org(与手机号注册同一规则),密码 = 报名初始密码,昵称 = 报名姓名。
 // 已有账号(之前注册过珠象)不动密码,只返回 created:false,前端提示用原密码登录。
+// 珠象账号密码校验(赛场登录双密码用):用 anon key 走一次密码登录,只看对不对,不留会话
+export async function verifyAccount(phone, password) {
+  if (!/^1\d{10}$/.test(phone) || !password) return false;
+  const r = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, { method: "POST", headers: { apikey: ANON, "content-type": "application/json" }, body: JSON.stringify({ email: `86${phone}@phone.superbrainlab.org`, password }) }).catch(() => null);
+  return !!r?.ok;
+}
 export async function onRegistered({ phone, name, password, age, sync = false }) {
   const service = process.env.SUPABASE_SERVICE_ROLE || SECRETS.SUPABASE_SERVICE_ROLE;
   if (!service) { console.error("contest onRegistered: no service role"); return { created: false, error: true, reason: "config" }; }

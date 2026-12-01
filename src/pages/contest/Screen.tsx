@@ -61,7 +61,7 @@ function ScreenInner() {
   if (view === "split") return (
     <div className={shell}>{header}
       <div className="mt-6 grid flex-1 grid-cols-[minmax(0,0.9fr)_minmax(0,1.4fr)] gap-8">
-        <div className="space-y-2">{rows.slice(0, 14).map((r) => <RankRow key={r.examNo} r={r} hot={r.examNo === target} compact />)}
+        <div className="space-y-2">{rows.length > 0 && <RankHead compact />}{rows.slice(0, 14).map((r) => <RankRow key={r.examNo} r={r} hot={r.examNo === target} compact />)}
           {!rows.length && <p className="mt-20 text-center text-2xl text-[#D9C69E]">等待后台切换场次</p>}</div>
         <LiveStage d={lv} running={status === "running"} />
       </div>
@@ -70,10 +70,20 @@ function ScreenInner() {
   return (
     <div className={shell}>{header}
       <div className="mt-8 grid flex-1 grid-cols-2 content-start gap-x-10 gap-y-2">
+        {rows.length > 0 && <RankHead />}{rows.length > 1 && <RankHead />}
         {rows.slice(0, 30).map((r) => <RankRow key={r.examNo} r={r} hot={false} />)}
         {!rows.length && <p className="col-span-2 mt-20 text-center text-3xl text-[#D9C69E]">等待后台切换场次</p>}
       </div>
       <p className="mt-4 text-right text-sm text-[#a08b6a]">得分 · 正确数 / 做题数 · 同分按最后一题答对的时间先后排名</p>
+    </div>
+  );
+}
+
+function RankHead({ compact }: { compact?: boolean }) {
+  return (
+    <div className={cn("flex items-center gap-5 px-5 text-[#D9C69E]/80", compact ? "text-sm" : "text-base")}>
+      <span className="w-12">排名</span><span className="w-28">考号</span><span className={compact ? "w-32" : "w-36"}>姓名</span>
+      <span className="flex-1">代表队</span><span className="w-44 text-right">得分 · 正确/做题</span>
     </div>
   );
 }
@@ -83,7 +93,9 @@ function RankRow({ r, hot, compact }: { r: Ranking["rows"][number]; hot: boolean
     <div className={cn("flex items-center gap-5 rounded-xl px-5", compact ? "py-2 text-xl" : "py-2.5 text-2xl", r.rank <= 3 ? "bg-[#E8CC8A] text-[#2B1A08]" : "bg-white/5", hot && "ring-4 ring-[#ff8a80]")}>
       <span className="w-12 font-mono text-3xl font-black">{r.rank}</span>
       <span className="w-28 font-mono">{r.examNo}</span>
-      <span className="flex-1 truncate font-bold">{r.name}{hot && <span className="ml-2 rounded bg-[#9e2a2b] px-1.5 text-sm text-white">直播中</span>}</span>
+      <span className={cn("truncate font-bold", compact ? "w-32" : "w-36")}>{r.name}{hot && <span className="ml-2 rounded bg-[#9e2a2b] px-1.5 text-sm text-white">直播中</span>}</span>
+      {/* 代表队 / 机构(2026-12-01 用户参考金鹰杯大屏「排名 · 姓名 · 代表队 · 做题 · 正确 · 得分」) */}
+      <span className={cn("min-w-0 flex-1 truncate", compact ? "text-base" : "text-lg", r.rank <= 3 ? "text-[#5c4a30]" : "text-[#D9C69E]")}>{r.school || ""}</span>
       <span className="w-44 text-right font-mono"><b className="text-3xl">{r.score ?? r.correct}</b><span className="text-base opacity-70"> 分 · {r.correct}/{r.answered}</span></span>
     </div>
   );

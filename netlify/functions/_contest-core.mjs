@@ -84,7 +84,7 @@ export function makeCore({ get, set, list, hooks = {} }) {
     const cands = regs.filter((x) => x && x.group === info.group && x.events.includes(info.event));
     const rows = await Promise.all(cands.map(async (x) => {
       const a = (await get(`c/${cid}/s/${sid}/a/${x.examNo}`)) || {};
-      return { examNo: x.examNo, name: x.name, answered: a.answered || 0, correct: a.correct || 0, score: Math.round((a.score ?? (a.correct || 0) * pointsOf(m, m.cfg?.[info.group]?.[info.event], m.events.find((e) => e.id === info.event)?.project)) * 100) / 100, lastAt: a.lastCorrectAt || 0, joined: !!a.joinedAt, ...(full ? { school: x.school || "", idNo: x.idNo || "", age: x.age ?? "" } : {}) };
+      return { examNo: x.examNo, name: x.name, answered: a.answered || 0, correct: a.correct || 0, score: Math.round((a.score ?? (a.correct || 0) * pointsOf(m, m.cfg?.[info.group]?.[info.event], m.events.find((e) => e.id === info.event)?.project)) * 100) / 100, lastAt: a.lastCorrectAt || 0, joined: !!a.joinedAt, school: x.school || "", ...(full ? { idNo: x.idNo || "", age: x.age ?? "" } : {}) };
     }));
     // 排名按得分(正确题 × 每题分值 × 档位系数),同分按最后一题答对的时间先后
     rows.sort((p, q) => q.score - p.score || (p.lastAt || Infinity) - (q.lastAt || Infinity) || p.examNo.localeCompare(q.examNo));
@@ -315,6 +315,13 @@ export function makeCore({ get, set, list, hooks = {} }) {
           try { await hooks.onRegistered?.({ phone, name: r.name, password: pw, age: r.age }); } catch { /* 开户失败不影响进赛场 */ }
           return { token, cid };
         }
+      }
+      // 双密码(2026-12-01 用户):比赛密码不对时,再试这个手机号的珠象账号密码 —— 珠象密码对 = 本人,同样能进赛场
+      if (cids.length && (await hooks.verifyAccount?.(phone, pw))) {
+        const regs = (await Promise.all(cids.map(async (c) => ({ c, r: await get(`c/${c}/reg/${phone}`) })))).filter((x) => x.r).sort((a, z) => z.r.at - a.r.at);
+        if (!regs.length) throw err(401, "手机号或密码不对");
+        const cid = regs[0].c; const token = randomBytes(18).toString("hex"); // 报了多场:进最近报名的那场 await set(`tok/${token}`, { cid, phone, at: now() });
+        return { token, cid };
       }
       throw err(401, "手机号或密码不对");
     },
