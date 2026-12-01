@@ -54,6 +54,18 @@ const fmtNum = (n: number) => { const [i, f] = String(Math.abs(n)).split("."); r
 const STAGE_BG = "radial-gradient(120% 90% at 50% 25%, #3a2513 0%, #1c1108 55%, #0e0803 100%)";
 const BIG = "clamp(5rem,22vw,15rem)";
 
+function useMinWidth(px: number): boolean {
+  const q = `(min-width: ${px}px)`;
+  const [ok, setOk] = useState(() => typeof window !== "undefined" && !!window.matchMedia && window.matchMedia(q).matches);
+  useEffect(() => {
+    if (!window.matchMedia) return;
+    const m = window.matchMedia(q); const f = () => setOk(m.matches); f();
+    if (m.addEventListener) { m.addEventListener("change", f); return () => m.removeEventListener("change", f); }
+    m.addListener(f); return () => m.removeListener(f);
+  }, [q]);
+  return ok;
+}
+
 export function HomeworkRunner({ item, problems: initial, title, teach = false, onExit, onRoundDone, startRound = 0, initialResults, onSaveDraft, nextItem, contest, hideAnswer = false }: RunnerProps) {
   const tx = useTx();
   const { lang } = useI18n();
@@ -268,10 +280,14 @@ export function HomeworkRunner({ item, problems: initial, title, teach = false, 
   // ===== 作答(学生) =====
   useEffect(() => { if (phase === "answer" && !teach && !n2b) setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 30); }, [phase, teach, n2b]); // 不滚动:看算的题列不能被顶出屏幕
   // 小数点键:小数题,或「不够除·保留N位」除法(答案带小数)都要有(2026-10-19 付海东:22÷8 学生没有点没法答)
+  // 2026-12-01 用户「其他比赛系统题目和键盘同时存在,题目在左、键盘在右,学生边算边输」:
+  // 比赛模式(比赛备战 + 正式比赛)的闪算 / 马拉松 / 听算 / 障碍算,宽屏(≥700px)时键盘常驻右侧,数字还在闪时就能输入、随时交卷;手机仍上下排。
+  const wide = useMinWidth(700);
+  const liveKeys = !!contest && !teach && wide && !isBead && (item.project === "flash" || item.project === "scroll" || item.project === "listen" || item.project === "obstacle");
   const needRem = p?.rem != null; // 不够除·无小数:答「商余余数」(2026-10-21 付海东)
   const needDot = !needRem && (item.decimals || (p?.places ?? 0) > 0);
   const submit = useCallback((forced?: unknown) => {
-    if (phase !== "answer" || !p || teach) return;
+    if (!(phase === "answer" || (liveKeys && phase === "play")) || !p || teach) return;
     const pr = needRem ? parseRemAnswer(input) : null;
     const given = n2b ? Number(beadInput || "0") : input.trim() === "" ? null : needRem ? (pr ? pr.q : Number(input.replace(/\D/g, "")) || 0) : Number(input);
     if (given == null && !n2b && !(see && forced === true)) return; // 看数答题时间到:没写也交卷(算错)
@@ -283,7 +299,7 @@ export function HomeworkRunner({ item, problems: initial, title, teach = false, 
       : needRem
       ? !!pr && pr.q === p.answer && pr.r === p.rem // 商和余数都要对;没写余数算错
       : typeof given === "number" && typeof p.answer === "number" ? Math.abs(given - p.answer) < 1e-9 : given === p.answer; // 小数题答案已按保留位数四舍五入,学生需答到该位数
-    const ms = Math.max(0, Math.round(performance.now() - answerStartRef.current));
+    const ms = phase === "play" ? 0 : Math.max(0, Math.round(performance.now() - answerStartRef.current)); // 出题中就交:作答用时记 0
     const res: HwResult = { terms: p.terms, signs: p.signs, op: p.op, bead: p.bead, answer: p.answer, given, correct, ms, ...(needRem ? { rem: p.rem, givenRem } : {}), ...(isBead ? { beadS: beadStr(p), givenS } : {}) };
     setResults((r) => [...r, res]);
     if (contest) { contest.onAnswer(idx, res); if (idx + 1 < total) goto(idx + 1); else setPhase("done"); return; }
@@ -296,7 +312,7 @@ export function HomeworkRunner({ item, problems: initial, title, teach = false, 
       praiseDoneRef.current = new Promise((res) => window.setTimeout(() => void playPraise(key, praiseLang).then(res), 220)); // 提示音之后接语音
     } else praiseDoneRef.current = Promise.resolve();
     setPhase("feedback");
-  }, [phase, p, teach, n2b, see, isBead, beadInput, input, needRem, praiseOn, praiseLang, contest, idx, total, goto]);
+  }, [phase, p, teach, n2b, see, isBead, beadInput, input, needRem, praiseOn, praiseLang, contest, idx, total, goto, liveKeys]);
 
   // ===== 数→珠 限时(学生):到点自动按当前拨出的数交卷;暂停即停 =====
   // null = 没在计时(2026-11-08 修:进入作答时残留的 0 会让限时题一进来就被自动交卷)
@@ -372,7 +388,7 @@ export function HomeworkRunner({ item, problems: initial, title, teach = false, 
         else if (e.key === "Enter" && phase === "answer") setRevealed(true);
         return;
       }
-      if (phase === "answer" && !n2b) {
+      if ((phase === "answer" || (liveKeys && phase === "play")) && !n2b) {
         if (/^\d$/.test(e.key)) setInput((v) => v + e.key);
         else if (needRem && [".", " ", "r", "R"].includes(e.key)) setInput((v) => (!v || v.includes(REM_SEP) ? v : v + REM_SEP));
         else if (e.key === "Backspace") setInput((v) => v.slice(0, -1));
@@ -391,6 +407,34 @@ export function HomeworkRunner({ item, problems: initial, title, teach = false, 
   const glanceTeach = teach && item.project === "glance";
   const glanceTeachColumn = glanceTeach && !revealed && item.glanceLimitSec === 0; // 不限时的教练看算:揭晓前整列铺满;限时的到点收起显示「时间到」
   const showColumn = item.project === "glance" && !glanceTeach && (phase === "play" || (phase === "answer" && item.glanceLimitSec === 0) || phase === "feedback" && item.glanceLimitSec === 0);
+
+  const keypadForm = (
+              <form className="flex w-full flex-col items-center gap-4" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+                <div className="text-xs uppercase tracking-[0.25em] text-white/70">{see ? tx("刚才的数是多少?") : isBead ? tx("算盘上是几?") : showColumn ? tx("算出结果,填答案") : tx("凭记忆填答案")}</div>
+                {see && beadTimed && <div className={cn("-mt-2 rounded-full border px-3 py-0.5 font-mono-tabular text-sm", (beadLeftMs ?? 0) <= 3000 ? "animate-pulse border-red-400/60 text-red-300" : "border-white/25 text-white/70")}>⏱ {Math.ceil((beadLeftMs ?? 0) / 1000)}s</div>}
+                {needRem && <div className="-mt-2 text-sm font-bold text-amber-300">{tx("除不尽:填「商 余 余数」,如 22÷8 → 2余6")}</div>}
+                {needDot && !!p.places && <div className="-mt-2 text-sm font-bold text-amber-300">{tx("答案保留")} {p.places} {tx("位小数")}</div>}
+                <input ref={inputRef} value={input} inputMode={softKey(needDot ? "decimal" : "numeric")} autoComplete="off" onChange={(e) => setInput(needRem
+                  ? e.target.value.replace(/[.。．…\s]+/g, REM_SEP).replace(/[^\d余]/g, "").replace(/^余+/, "").replace(/(余.*)余/g, "$1")
+                  : e.target.value.replace(needDot ? /[^\d.]/g : /[^\d]/g, "").replace(/(\..*)\./g, "$1"))}
+                  className="h-16 w-full rounded-xl border-2 border-amber-400 bg-white px-4 text-center font-mono-tabular text-3xl font-bold text-neutral-900 outline-none" />
+                <div className="grid w-full grid-cols-3 gap-2">
+                  {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((d) => (
+                    <button type="button" key={d} onClick={() => setInput((v) => v + d)} className="h-12 rounded-xl border border-white/25 bg-white/10 font-mono-tabular text-2xl font-semibold transition-colors hover:bg-white/20 active:bg-white/30">{d}</button>
+                  ))}
+                  <button type="button" onClick={() => setInput((v) => v.slice(0, -1))} className="h-12 rounded-xl border border-white/25 bg-white/10 text-xl hover:bg-white/20">⌫</button>
+                  <button type="button" onClick={() => setInput((v) => v + "0")} className="h-12 rounded-xl border border-white/25 bg-white/10 font-mono-tabular text-2xl font-semibold hover:bg-white/20">0</button>
+                  {needRem
+                    ? <button type="button" onClick={() => setInput((v) => (!v || v.includes(REM_SEP) ? v : v + REM_SEP))} className="h-12 rounded-xl border border-amber-300/50 bg-white/10 text-2xl font-semibold hover:bg-white/20">{tx("余")}</button>
+                    : needDot
+                    ? <button type="button" onClick={() => setInput((v) => (v.includes(".") ? v : (v || "0") + "."))} className="h-12 rounded-xl border border-amber-300/50 bg-white/10 font-mono-tabular text-2xl font-semibold hover:bg-white/20">.</button>
+                    : <button type="button" onClick={() => setInput("")} className="h-12 rounded-xl border border-white/25 bg-white/10 text-sm hover:bg-white/20">{tx("清空")}</button>}
+                </div>
+                {(needDot || needRem) && <button type="button" onClick={() => setInput("")} className="text-xs text-white/60 underline-offset-2 hover:underline">{tx("清空")}</button>}
+                <button type="submit" disabled={!input} className="w-full rounded-full bg-amber-400 py-3 text-sm font-black text-black disabled:opacity-40">{tx("提交")}{idx + 1 >= total ? " ✓" : ""}</button>
+                {item.project === "listen" && <button type="button" onClick={replay} className="text-xs text-white/70 underline-offset-2 hover:underline">{tx("再听一遍")}</button>}
+              </form>
+  );
 
   return createPortal(
     <div className={cn("fixed inset-0 z-50 flex flex-col overflow-y-auto text-white", stageLight && "stage-light")} style={{ background: stageLight ? EYE_CARE_STAGE_BG : STAGE_BG }}>
@@ -425,6 +469,7 @@ export function HomeworkRunner({ item, problems: initial, title, teach = false, 
         </div>
       )}
 
+      <div className={cn("flex min-h-0 flex-1", liveKeys ? "flex-row" : "flex-col")}>
       {/* 舞台:教练模式点中央暂停/继续 */}
       <div className={cn("hw-stage relative flex flex-1 flex-col items-center justify-center px-4 pb-10", contest && "pt-12", teach && phase === "play" && "cursor-pointer select-none")}
         onClick={teach && phase === "play" ? togglePause : glanceTeach && !revealed && phase === "answer" ? () => setRevealed(true) : undefined}>
@@ -505,7 +550,8 @@ export function HomeworkRunner({ item, problems: initial, title, teach = false, 
         )}
 
         {/* 作答 */}
-        {(phase === "answer" || phase === "feedback") && !glanceTeachColumn && (
+        {liveKeys && phase === "answer" && <div className="text-2xl font-semibold text-white/75">{tx("凭记忆填答案")} →</div>}
+        {(phase === "answer" || phase === "feedback") && !glanceTeachColumn && !liveKeys && (
           /* 2026-11-03 孟阳「平板键盘不全」:有竖式时平板横屏题在左、键盘在右(.answer-split) */
           <div className={cn("flex w-full flex-col items-center gap-5", showColumn ? "max-w-4xl" : n2b || (isBead && teach) ? "max-w-6xl" : "max-w-md", showColumn && !teach && "answer-split", contest && "answer-compact")}>
             {showColumn && <div className="answer-left w-full"><GlanceView p={p} scale={flashScale} bead={item.method === "bead"} tone={tone} /></div>}
@@ -560,33 +606,7 @@ export function HomeworkRunner({ item, problems: initial, title, teach = false, 
                 {beadTimed && <div className={cn("rounded-full border px-3 py-0.5 font-mono-tabular text-sm", (beadLeftMs ?? 0) <= 3000 ? "animate-pulse border-red-400/60 text-red-300" : "border-white/25 text-white/70")}>⏱ {Math.ceil((beadLeftMs ?? 0) / 1000)}s</div>}
                 <button onClick={submit} className="w-full max-w-xs rounded-full bg-amber-400 py-3 text-sm font-black text-black">{tx("确定")}</button>
               </div>
-            ) : (
-              <form className="flex w-full flex-col items-center gap-4" onSubmit={(e) => { e.preventDefault(); submit(); }}>
-                <div className="text-xs uppercase tracking-[0.25em] text-white/70">{see ? tx("刚才的数是多少?") : isBead ? tx("算盘上是几?") : showColumn ? tx("算出结果,填答案") : tx("凭记忆填答案")}</div>
-                {see && beadTimed && <div className={cn("-mt-2 rounded-full border px-3 py-0.5 font-mono-tabular text-sm", (beadLeftMs ?? 0) <= 3000 ? "animate-pulse border-red-400/60 text-red-300" : "border-white/25 text-white/70")}>⏱ {Math.ceil((beadLeftMs ?? 0) / 1000)}s</div>}
-                {needRem && <div className="-mt-2 text-sm font-bold text-amber-300">{tx("除不尽:填「商 余 余数」,如 22÷8 → 2余6")}</div>}
-                {needDot && !!p.places && <div className="-mt-2 text-sm font-bold text-amber-300">{tx("答案保留")} {p.places} {tx("位小数")}</div>}
-                <input ref={inputRef} value={input} inputMode={softKey(needDot ? "decimal" : "numeric")} autoComplete="off" onChange={(e) => setInput(needRem
-                  ? e.target.value.replace(/[.。．…\s]+/g, REM_SEP).replace(/[^\d余]/g, "").replace(/^余+/, "").replace(/(余.*)余/g, "$1")
-                  : e.target.value.replace(needDot ? /[^\d.]/g : /[^\d]/g, "").replace(/(\..*)\./g, "$1"))}
-                  className="h-16 w-full rounded-xl border-2 border-amber-400 bg-white px-4 text-center font-mono-tabular text-3xl font-bold text-neutral-900 outline-none" />
-                <div className="grid w-full grid-cols-3 gap-2">
-                  {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((d) => (
-                    <button type="button" key={d} onClick={() => setInput((v) => v + d)} className="h-12 rounded-xl border border-white/25 bg-white/10 font-mono-tabular text-2xl font-semibold transition-colors hover:bg-white/20 active:bg-white/30">{d}</button>
-                  ))}
-                  <button type="button" onClick={() => setInput((v) => v.slice(0, -1))} className="h-12 rounded-xl border border-white/25 bg-white/10 text-xl hover:bg-white/20">⌫</button>
-                  <button type="button" onClick={() => setInput((v) => v + "0")} className="h-12 rounded-xl border border-white/25 bg-white/10 font-mono-tabular text-2xl font-semibold hover:bg-white/20">0</button>
-                  {needRem
-                    ? <button type="button" onClick={() => setInput((v) => (!v || v.includes(REM_SEP) ? v : v + REM_SEP))} className="h-12 rounded-xl border border-amber-300/50 bg-white/10 text-2xl font-semibold hover:bg-white/20">{tx("余")}</button>
-                    : needDot
-                    ? <button type="button" onClick={() => setInput((v) => (v.includes(".") ? v : (v || "0") + "."))} className="h-12 rounded-xl border border-amber-300/50 bg-white/10 font-mono-tabular text-2xl font-semibold hover:bg-white/20">.</button>
-                    : <button type="button" onClick={() => setInput("")} className="h-12 rounded-xl border border-white/25 bg-white/10 text-sm hover:bg-white/20">{tx("清空")}</button>}
-                </div>
-                {(needDot || needRem) && <button type="button" onClick={() => setInput("")} className="text-xs text-white/60 underline-offset-2 hover:underline">{tx("清空")}</button>}
-                <button type="submit" disabled={!input} className="w-full rounded-full bg-amber-400 py-3 text-sm font-black text-black disabled:opacity-40">{tx("提交")}{idx + 1 >= total ? " ✓" : ""}</button>
-                {item.project === "listen" && <button type="button" onClick={replay} className="text-xs text-white/70 underline-offset-2 hover:underline">{tx("再听一遍")}</button>}
-              </form>
-            )}
+            ) : keypadForm}
             </div>
           </div>
         )}
@@ -623,6 +643,10 @@ export function HomeworkRunner({ item, problems: initial, title, teach = false, 
             {wrongProblems.length > 0 && <p className="text-xs text-white/45">{tx("本轮成绩已记录;错题再做的每一轮也会记录,教练都看得到。")}</p>}
           </div>
         )}
+      </div>
+      {liveKeys && phase !== "done" && (
+        <aside className={cn("flex w-[22rem] shrink-0 flex-col justify-center px-6 pb-10 pt-12", (phase === "gap" || phase === "count") && "pointer-events-none opacity-40")}>{keypadForm}</aside>
+      )}
       </div>
 
       {/* 教练:右侧上一题/下一题 + 字号 */}
