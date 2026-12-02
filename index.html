@@ -47,13 +47,23 @@
           if (errs.length) { var e = document.getElementById("boot-err"); e.style.display = "block"; e.textContent = errs.slice(0, 3).join("\n") + "\n" + navigator.userAgent; }
           shown = true;
         }
+        // 2026-12-02 iPad 微信「加载失败 index-xxx.js」:页面壳到了、主程序(~360KB)在跨境线路上被掐断。先自动重下 3 次(间隔递增),都不行再显示原因
+        var tries = 0;
         window.addEventListener("error", function (ev) {
+          var el = ev && ev.target;
+          if (el && el.tagName === "SCRIPT" && el.type === "module" && /\/assets\/index-/.test(el.src || "") && tries < 3 && document.getElementById("boot")) {
+            tries++;
+            var m = document.getElementById("boot-msg"); if (m) m.textContent = "网络不太稳,正在重新加载(" + tries + "/3)…";
+            var src = (el.src || "").split("?")[0] + "?r=" + tries + "-" + Date.now();
+            setTimeout(function () { var s = document.createElement("script"); s.type = "module"; s.crossOrigin = ""; s.src = src; document.body.appendChild(s); }, 1500 * tries);
+            return;
+          }
           var t = ev && (ev.message || (ev.target && (ev.target.src || ev.target.href) ? "加载失败:" + (ev.target.src || ev.target.href) : ""));
           if (t) errs.push(t);
           var tag = ev && ev.target && ev.target.tagName;
           if (document.getElementById("boot") && (ev.message || tag === "SCRIPT")) help("页面没能打开"); // 图片/字体失败只记下,不打断加载
         }, true);
-        setTimeout(function () { if (document.getElementById("boot")) help(errs.length ? "页面没能打开" : "加载得有点慢…"); }, 12000);
+        setTimeout(function () { if (document.getElementById("boot") && !document.getElementById("boot-help").style.display.replace("none", "")) help(errs.length ? "页面没能打开" : "加载得有点慢…"); }, 20000); // 重试期间别抢着报错
       })();
     </script>
     <script type="module" src="/src/main.tsx"></script>
