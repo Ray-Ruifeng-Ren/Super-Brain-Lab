@@ -308,7 +308,7 @@ export function makeCore({ get, set, list, hooks = {} }) {
       // 同一手机号再报(2026-12-01 用户):不直接拒绝,前端弹窗确认后带 overwrite 重交,以最新提交为准(组别变了换考号,密码重新生成)
       const old = await get(`c/${m.id}/reg/${phone}`);
       if (old && !b.overwrite) throw err(409, "这个手机号已经报过名了");
-      if (idNo) for (const k of await list(`c/${m.id}/reg/`)) { const o = await get(k); if (o?.idNo && o.idNo === idNo && o.phone !== phone) throw err(409, "这个身份证号已经报过名了"); }
+      if (idNo) for (const k of await list(`c/${m.id}/reg/`)) { const o = await get(k); if (o?.idNo && o.idNo === idNo && o.phone !== phone) throw err(409, `这个身份证号已经用手机尾号 ${String(o.phone).slice(-4)} 报过名了。要改信息请用那个手机号重新报名(会覆盖);不是本人报的请联系主办方`); }
       const gi = m.groups.indexOf(g);
       let examNo = old && old.group === g.id ? old.examNo : "";
       for (let t = 0; t < 50 && !examNo; t++) { const c = `${"ABCDEFGHIJKL"[gi]}${String(randomInt(1, 10000)).padStart(4, "0")}`; if (!(await get(`c/${m.id}/no/${c}`))) examNo = c; }

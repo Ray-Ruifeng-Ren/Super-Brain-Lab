@@ -32,7 +32,7 @@ export default function ContestJoin() {
       try { r = await api("register", body); }
       catch (e) {
         // 同一手机号再报:弹窗确认后覆盖(2026-12-01 用户「以最新提交的为准」)
-        if (!/已经报过名/.test((e as Error).message)) throw e;
+        if (!/手机号已经报过名/.test((e as Error).message)) throw e; // 只认「手机号」重复;身份证号重复要直接显示原因(2026-12-01 之前两种都弹「手机号」)
         if (!window.confirm("这个手机号已经报过名了。\n要用这次填写的信息覆盖之前的报名吗?\n姓名、组别、项目都以这次为准,并重新生成一个新密码。")) { setBusy(false); return; }
         r = await api("register", { ...body, overwrite: true });
       }
